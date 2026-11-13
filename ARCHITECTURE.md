@@ -1,0 +1,103 @@
+# Org architecture
+
+This repository is the **org superproject**: the shared packages and tooling every product can use,
+plus a place to mount products for integration. It is designed to be split into many repositories.
+
+```
+packages/<name>/   shared libraries            -> each becomes its own repo, published as @workspace/<name>
+tooling/<name>/    shared tooling/configs      -> each becomes its own repo, published as @workspace/<name>
+products/<cat>/<product>/   a product          -> its own repo, mounted here as a submodule for integration
+scripts/           org-generic scripts only (boundary check, split helper, self-link)
+```
+
+## The one rule
+
+**Products need the org. The org never needs a product.**
+
+- Nothing under `packages/**` or `tooling/**` may mention `products/`, depend on a product package,
+  use `catalog:` / `workspace:` specifiers, or reference a path outside its own directory.
+  `bun run check:boundaries` enforces this (it discovers products dynamically, so it also works with none).
+- With `products/` empty, `bun install && bun run build && bun run test` must succeed.
+- Adding or removing a product changes no org file.
+
+## Org packages are self-contained
+
+Each org package is shippable alone: its own `package.json` (name, version, `exports`, `files`,
+`publishConfig`), concrete semver ranges for third-party deps (no catalogs), sibling org packages as
+`^<version>` ranges, `tsconfig` extending `@n0safe-labs/config-typescript/config/<x>.json` by package name,
+and its own CI/publish later. Bun links a sibling workspace package locally when the range matches its
+version, so the same manifest works in the monorepo and from the registry.
+
+## Products are self-contained roots
+
+A product has its own `package.json` (workspace root with **its own catalogs**), `bun.lock`, `bunfig.toml`,
+`turbo.json`, CI, env templates, Docker, scripts. It consumes org packages by version
+(`"@n0safe-labs/ui": "^1.0.0"`). Inside this monorepo it also lists the org as external workspace globs
+(`vendor/**` (nested org packages are fine)) so those versions resolve to the local sources. `vendor/` holds git-ignored COPIES of only the org packages the product needs (the transitive closure of its `@workspace/*` dependencies), synced automatically by `bun run product ...`: Turborepo rejects workspaces outside its root and canonicalizes symlinks, so a real directory inside the product is the only layout Bun and Turborepo both accept. After the split the same paths are git submodules of the org package repos. Standalone, `vendor/` is absent, the globs match nothing and the same ranges resolve from the registry. Edit org packages in the org checkout; the product picks changes up on its next `bun run product` run.
+Checked out alone, it resolves the same ranges from the registry.
+
+Product-specific tooling (eslint rules, vitest presets, dependency builder, ...) lives in the product
+(`@<product>/config-*`) and extends the generic `@n0safe-labs/config-*` org packages.
+
+## Local development modes
+
+| Mode | Where you run | What resolves `@workspace/*` |
+| --- | --- | --- |
+| Org only | repo root | local `packages/**`, `tooling/**` |
+| Product in monorepo | `products/<cat>/<product>` | local sources via the external workspace globs |
+| Product standalone | the product repo | registry versions |
+
+## Root `package.json` is orchestration only
+
+It names no product. Org scripts (`build`, `type-check`, `lint`, `test`, ...) run through Turborepo over the org
+packages. Products are driven through a generic runner that discovers them at call time:
+
+```bash
+bun run product                          # list mounted products
+bun run product deployer                 # list that product's scripts
+bun run product deployer type-check      # runs `bun run type-check` inside products/<cat>/deployer
+bun run products type-check              # same script in every product that defines it
+```
+
+`typecheck` and `type-check` are interchangeable. A short alias such as `bun run deployer ...` would have to be a
+root script named after the product, which would tie the org to it, so it is not provided.
+
+## GitHub organisation
+
+The repositories, CI, publishing (GitHub Packages) and the step-by-step setup are in [`docs/ORG-SETUP.md`](docs/ORG-SETUP.md).
+`scripts/org-bootstrap.sh` creates the repos from this checkout (dry run by default): one repository per org package, one per product (Deployer with its full git history), and a `workspace` superproject that mounts the package repos as submodules. `scripts/set-org.ts` applies the org name.
+
+## Splitting into repositories (superseded)
+
+`scripts/split-repos.sh` (dry run by default) plans `git subtree split` of every org package and product,
+keeping history. After pushing, replace each directory with a submodule (`git submodule add <url> <dir>`).
+Org package releases: publish from the package repo (`bun publish`), bump the range in consumers.
+
+## Checks and CI
+
+| Check | Where | What it proves |
+| --- | --- | --- |
+| `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products) |
+| `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
+| `.github/workflows/ci.yml` | org | install `--frozen-lockfile`, boundaries, build, type-check, test, **without** product submodules |
+| `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
+
+Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and standalone (submodules), so a product's
+`bun.lock` does not depend on the mode. A stale lockfile or a vendored package that moved past its range fails
+`--frozen-lockfile` in the standalone job, which is the guard.
+
+## Turning `vendor/` into submodules
+
+```bash
+bun run product deployer plan-submodules https://github.com/<org>      # prints the commands, changes nothing
+```
+
+It lists one `git submodule add <base>/<package>.git vendor/<path>` per vendored org package (nested packages
+belong to their parent repo). Remove `vendor/` from the product's `.gitignore` first.
+
+## Known gaps (not done yet)
+
+- Docker images still assume the monorepo as build context (`TODO(split)` markers in the product's Dockerfiles).
+- Per-package publish workflows for the org package repos are not written (the org CI above is for this superproject).
+- `@n0safe-labs/ui` styling tokens are still bundled in the package (`design-tokens` extraction pending).
+- `@n0safe-labs/config-eslint` builds a ~179 MB `dist` (bundled TypeScript copies): trim before publishing.

@@ -1,0 +1,4 @@
+# local clones of products (git-ignored); the org never references them
+*/*/
+!.gitignore
+!README.md

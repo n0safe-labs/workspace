@@ -1,0 +1,6 @@
+{
+    "org": "n0safe-labs",
+    "scope": "@n0safe-labs",
+    "registry": "https://npm.pkg.github.com",
+    "workspaceRepo": "workspace"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!dist/**", "!**/dist/**", "!coverage/**", "!**/.turbo/**"]
+    },
+    "build:types": {
+      "dependsOn": ["^build:types", "@n0safe-labs/pkg-build#build"],
+      "outputs": ["dist/types/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!dist/**", "!**/dist/**", "!coverage/**", "!**/.turbo/**"]
+    },
+    "type-check": {
+      "dependsOn": ["^build:types"],
+      "inputs": ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
+    },
+    "lint": {
+      "dependsOn": ["^build:types", "@n0safe-labs/config-eslint#build"],
+      "inputs": ["src/**", "*.config.*", "package.json"]
+    },
+    "format": { "dependsOn": ["@n0safe-labs/config-prettier#build"] },
+    "format:check": { "dependsOn": ["@n0safe-labs/config-prettier#build"] },
+    "test": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "test/**", "**/*.test.*", "**/*.spec.*", "*.config.*", "vitest.config.*", "vitest.setup.*"]
+    },
+    "clean": { "cache": false }
+  }
+}
