@@ -44,6 +44,7 @@
         "eslint": "^10.5.0",
         "rimraf": "^6.1.3",
         "typescript": "^7.0.2",
+        "vitest": "^4.1.9",
       },
     },
     "packages/lifecycle": {
@@ -239,9 +240,22 @@
         "typescript": "^7.0.2",
       },
     },
+    "tooling/bin-compose": {
+      "name": "@n0safe-labs/compose-run",
+      "version": "0.1.0",
+      "bin": {
+        "compose-run": "./src/cli.ts",
+      },
+      "devDependencies": {
+        "@n0safe-labs/config-typescript": "^0.1.0",
+        "@types/bun": "^1.4.3",
+        "typescript": "^7.0.2",
+        "vitest": "^4.1.9",
+      },
+    },
     "tooling/bin-declarative-routing": {
       "name": "@n0safe-labs/cli-declarative-routing",
-      "version": "0.1.20",
+      "version": "0.1.22",
       "bin": {
         "declarative-routing": "dist/index.js",
       },
@@ -279,7 +293,7 @@
     },
     "tooling/bin-pkg-build": {
       "name": "@n0safe-labs/pkg-build",
-      "version": "1.0.0",
+      "version": "1.0.3",
       "bin": {
         "pkg-build": "./bin/pkg-build.mjs",
       },
@@ -356,6 +370,7 @@
         "@n0safe-labs/pkg-build": "^1.0.0",
         "@shadcn/lint": "^0.1.0",
         "@tanstack/eslint-plugin-query": "^5.81.5",
+        "@types/bun": "^1.4.3",
         "@types/node": "^26.0.0",
         "@typescript-eslint/eslint-plugin": "^8.67.0",
         "@typescript-eslint/parser": "^8.67.0",
@@ -416,7 +431,7 @@
     },
     "tooling/tailwind": {
       "name": "@n0safe-labs/config-tailwind",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@n0safe-labs/config-prettier": "^1.0.0",
         "@n0safe-labs/config-typescript": "^0.1.0",
@@ -427,6 +442,10 @@
         "tailwindcss-animate": "^1.0.7",
         "typescript": "^7.0.2",
         "vitest": "^4.1.9",
+      },
+      "peerDependencies": {
+        "tailwindcss": "^4",
+        "tailwindcss-animate": "^1.0.7",
       },
     },
     "tooling/typescript": {
@@ -762,6 +781,8 @@
     "@n0safe-labs/check-product": ["@n0safe-labs/check-product@workspace:tooling/check-product"],
 
     "@n0safe-labs/cli-declarative-routing": ["@n0safe-labs/cli-declarative-routing@workspace:tooling/bin-declarative-routing"],
+
+    "@n0safe-labs/compose-run": ["@n0safe-labs/compose-run@workspace:tooling/bin-compose"],
 
     "@n0safe-labs/config-eslint": ["@n0safe-labs/config-eslint@workspace:tooling/eslint"],
 
