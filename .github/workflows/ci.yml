@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  # the called workflow declares packages: read; a caller that does not grant it fails at startup
+  packages: read
 
 concurrency:
   group: ci-${{ github.ref }}
