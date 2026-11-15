@@ -13,7 +13,10 @@ import {
     type Locale,
 } from 'react-day-picker'
 
-import { Button, buttonVariants } from '@n0safe-labs/ui/components/shadcn/button'
+import {
+    Button,
+    buttonVariants,
+} from '@n0safe-labs/ui/components/shadcn/button'
 import { cn } from '@n0safe-labs/ui/lib/utils'
 
 function Calendar({

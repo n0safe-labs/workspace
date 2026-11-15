@@ -51,11 +51,11 @@ Drop-in helper that combines `useSafeQueryParamStatesFromZod` with a
 `reset`, `buildUrl`).
 
 ```ts
-import { useRouteSearchBuilder } from '@n0safe-labs/use-safe-query-param-states-from-zod'
+import { useRouteSearchBuilder } from "@n0safe-labs/use-safe-query-param-states-from-zod";
 
-const search = useRouteSearchBuilder(MyRoute, { delay: 300 })
-search.push({ page: 2 })
-search.reset()
+const search = useRouteSearchBuilder(MyRoute, { delay: 300 });
+search.push({ page: 2 });
+search.reset();
 ```
 
 ## Lower-level helpers

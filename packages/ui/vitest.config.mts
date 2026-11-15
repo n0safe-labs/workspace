@@ -8,7 +8,9 @@ import { createReactConfig } from '@n0safe-labs/config-vitest/react'
 // The package imports itself by name (`<own name>/lib/utils`). In the monorepo the workspace resolves that; a standalone
 // checkout (CI, the package's own repository) has no workspace, so alias the own name to the sources.
 const ownName = (
-    JSON.parse(readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as { name: string }
+    JSON.parse(
+        readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+    ) as { name: string }
 ).name
 
 export default defineProject(

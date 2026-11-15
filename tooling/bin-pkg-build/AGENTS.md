@@ -34,11 +34,11 @@ package's `node_modules/.bin` and `bun --bun pkg-build` resolves it:
 
 ```json
 {
-    "scripts": {
-        "build": "bun --bun pkg-build",
-        "build:types": "bun --bun pkg-build --types",
-        "dev": "bun --bun pkg-build --watch"
-    }
+  "scripts": {
+    "build": "bun --bun pkg-build",
+    "build:types": "bun --bun pkg-build --types",
+    "dev": "bun --bun pkg-build --watch"
+  }
 }
 ```
 
@@ -278,17 +278,17 @@ explicitly named recursive interfaces:
 
 ```ts
 export interface ServiceCreateInput extends ServiceCreateInputBase {
-    children?: ServiceCreateInput[]
+  children?: ServiceCreateInput[];
 }
 
 export const serviceCreateInputSchema: z.ZodType<
-    ServiceCreateInput,
-    ServiceCreateInputInput
+  ServiceCreateInput,
+  ServiceCreateInputInput
 > = serviceCreateInputBaseSchema.extend({
-    get children() {
-        return z.array(serviceCreateInputSchema).optional()
-    },
-})
+  get children() {
+    return z.array(serviceCreateInputSchema).optional();
+  },
+});
 ```
 
 Without the annotation, every consumer sees `children: Record<string, unknown>[]`
@@ -321,49 +321,49 @@ only when a package genuinely wants build-time substitution.
 
 ```ts
 // packages/ui/base/pkg-build.config.ts
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 export default build({
-    root: 'src',
-    include: ['components', 'hooks', 'lib'],
-    entries: ['index.ts'],
-    copy: [{ from: 'src/styles', to: 'dist/styles' }],
-    variants: ['development', 'production'],
-})
+  root: "src",
+  include: ["components", "hooks", "lib"],
+  entries: ["index.ts"],
+  copy: [{ from: "src/styles", to: "dist/styles" }],
+  variants: ["development", "production"],
+});
 ```
 
 **Bundled CLI** — `@n0safe-labs/cli-declarative-routing` emits one flat CJS file for Node:
 
 ```ts
 // tooling/bin-declarative-routing/pkg-build.config.ts
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 export default build({
-    root: 'src',
-    entries: ['index.ts'],
-    formats: ['cjs'],
-    flat: true,
-    target: 'node',
-    splitting: false,
-    external: ['@parcel/watcher'],
-    sourcemap: 'external',
-})
+  root: "src",
+  entries: ["index.ts"],
+  formats: ["cjs"],
+  flat: true,
+  target: "node",
+  splitting: false,
+  external: ["@parcel/watcher"],
+  sourcemap: "external",
+});
 ```
 
 **Root-entry library** — `@deployer/contracts-entities` has no `src/`, so `root` is `"."`:
 
 ```ts
 // packages/contracts/api/pkg-build.config.ts
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 export default build({
-    root: '.',
-    entries: ['index.ts'],
-    formats: ['esm'],
-    flat: true,
-    minify: true,
-    external: ['@orpc/contract', '@orpc/shared', 'zod'],
-})
+  root: ".",
+  entries: ["index.ts"],
+  formats: ["esm"],
+  flat: true,
+  minify: true,
+  external: ["@orpc/contract", "@orpc/shared", "zod"],
+});
 ```
 
 **CMS migration assets** — `@deployer/nest-schema` copies a tree, and has JSX nowhere,
@@ -371,12 +371,12 @@ so it ships the `production` variant alone:
 
 ```ts
 // packages/nest/schema/pkg-build.config.ts
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 export default build({
-    root: 'src',
-    copy: [{ from: 'migrations', to: 'dist/migrations' }],
-})
+  root: "src",
+  copy: [{ from: "migrations", to: "dist/migrations" }],
+});
 ```
 
 ## Watch mode

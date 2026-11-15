@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common'
+import { Module } from "@nestjs/common";
 
-import { PkgBuildCommand } from './commands/pkg-build.command'
-import { PkgBuilderService } from './services/pkg-builder.service'
-import { PkgConfigService } from './services/pkg-config.service'
+import { PkgBuildCommand } from "./commands/pkg-build.command";
+import { PkgBuilderService } from "./services/pkg-builder.service";
+import { PkgConfigService } from "./services/pkg-config.service";
 
 /**
  * The CLI application graph.
@@ -13,14 +13,13 @@ import { PkgConfigService } from './services/pkg-config.service'
  * be imported, so the provider is an async factory rather than a plain class.
  */
 @Module({
-    providers: [
-        {
-            provide: PkgConfigService,
-            useFactory: (): Promise<PkgConfigService> =>
-                PkgConfigService.create(),
-        },
-        PkgBuilderService,
-        PkgBuildCommand,
-    ],
+  providers: [
+    {
+      provide: PkgConfigService,
+      useFactory: (): Promise<PkgConfigService> => PkgConfigService.create(),
+    },
+    PkgBuilderService,
+    PkgBuildCommand,
+  ],
 })
 export class AppModule {}

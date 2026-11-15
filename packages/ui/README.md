@@ -6,14 +6,14 @@ Repo-wide React component library (shadcn `radix-mira`, Tailwind v4). Consumed b
 
 ## What is shared here
 
-| Path | Content |
-| --- | --- |
-| `components/shadcn/*` | shadcn primitives (button, dialog, sidebar, table, accordion, alert-dialog, toggle-group, ...) |
-| `components/atomics/*` | small generic atoms/molecules |
-| `components/data-table/*` | TanStack-table based data table |
-| `components/theme-provider`, `calendar-date-picker` | generic providers/inputs |
-| `hooks/*`, `lib/utils` | `useIsMobile`, `cn` |
-| `styles/globals.css` | Deployer-flavoured Tailwind v4 theme tokens (import it from an app, or keep your own tokens) |
+| Path                                                | Content                                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `components/shadcn/*`                               | shadcn primitives (button, dialog, sidebar, table, accordion, alert-dialog, toggle-group, ...) |
+| `components/atomics/*`                              | small generic atoms/molecules                                                                  |
+| `components/data-table/*`                           | TanStack-table based data table                                                                |
+| `components/theme-provider`, `calendar-date-picker` | generic providers/inputs                                                                       |
+| `hooks/*`, `lib/utils`                              | `useIsMobile`, `cn`                                                                            |
+| `styles/globals.css`                                | Deployer-flavoured Tailwind v4 theme tokens (import it from an app, or keep your own tokens)   |
 
 Import as `@n0safe-labs/ui/components/shadcn/button`, `@n0safe-labs/ui/lib/utils`, ...
 Packages export built output (`dist/`, build with `bun run build`). Vite/Vitest apps can alias `@n0safe-labs/ui` to `packages/ui/src`

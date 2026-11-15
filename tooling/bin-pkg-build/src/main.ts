@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-import { CommandFactory } from 'nest-commander'
+import { CommandFactory } from "nest-commander";
 
-import { AppModule } from './app.module'
-import { run } from './cli-runtime'
-import { c } from './utils/colors'
+import { AppModule } from "./app.module";
+import { run } from "./cli-runtime";
+import { c } from "./utils/colors";
 
 /**
  * The `pkg-build` CLI, running from the process cwd.
@@ -15,9 +15,9 @@ import { c } from './utils/colors'
  * as one.
  */
 export async function main(
-    argv: string[] = process.argv.slice(2)
+  argv: string[] = process.argv.slice(2),
 ): Promise<never> {
-    return run(AppModule, argv)
+  return run(AppModule, argv);
 }
 
 /**
@@ -26,10 +26,10 @@ export async function main(
  * to call `main` itself, this stays inert.
  */
 if (import.meta.main) {
-    void main().catch((error: unknown) => {
-        console.error(
-            `${c.red('x')} ${error instanceof Error ? error.message : String(error)}`
-        )
-        process.exit(1)
-    })
+  void main().catch((error: unknown) => {
+    console.error(
+      `${c.red("x")} ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  });
 }

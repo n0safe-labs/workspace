@@ -7,10 +7,10 @@
  * by `getZodObjectDefaults` so the resulting object is structurally
  * complete.
  */
-import type { z } from 'zod'
+import type { z } from "zod";
 
-import { getZodObjectDefaults } from '@n0safe-labs/use-safe-query-param-states-from-zod/defaults'
-import type { UnknownRecord } from '@n0safe-labs/use-safe-query-param-states-from-zod/types'
+import { getZodObjectDefaults } from "@n0safe-labs/use-safe-query-param-states-from-zod/defaults";
+import type { UnknownRecord } from "@n0safe-labs/use-safe-query-param-states-from-zod/types";
 
 /**
  * Merge `rawValues` (from the URL, possibly partial) with the schema
@@ -21,19 +21,19 @@ import type { UnknownRecord } from '@n0safe-labs/use-safe-query-param-states-fro
  * `null`/`undefined` (callers can use this to deliberately clear fields).
  */
 export function mergeWithDefaults<T extends z.ZodObject>(
-    schema: T,
-    rawValues: UnknownRecord | null | undefined
+  schema: T,
+  rawValues: UnknownRecord | null | undefined,
 ): z.infer<T> {
-    const defaults = getZodObjectDefaults(schema)
-    const merged: UnknownRecord = { ...defaults }
+  const defaults = getZodObjectDefaults(schema);
+  const merged: UnknownRecord = { ...defaults };
 
-    if (rawValues) {
-        for (const [key, value] of Object.entries(rawValues)) {
-            if (value !== null && value !== undefined) {
-                merged[key] = value
-            }
-        }
+  if (rawValues) {
+    for (const [key, value] of Object.entries(rawValues)) {
+      if (value !== null && value !== undefined) {
+        merged[key] = value;
+      }
     }
+  }
 
-    return merged as z.infer<T>
+  return merged as z.infer<T>;
 }

@@ -1,5 +1,5 @@
-import * as fs from 'node:fs'
-import * as path from 'node:path'
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 /**
  * Recursive file scan returning POSIX-relative paths, sorted.
@@ -12,28 +12,28 @@ import * as path from 'node:path'
  * the watcher's ignore rule.
  */
 export function walkFiles(
-    root: string,
-    matches: (rel: string) => boolean
+  root: string,
+  matches: (rel: string) => boolean,
 ): string[] {
-    const found: string[] = []
+  const found: string[] = [];
 
-    const visit = (dir: string): void => {
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-            if (entry.isDirectory()) {
-                if (entry.name === 'node_modules' || entry.name.startsWith('.'))
-                    continue
-                visit(path.join(dir, entry.name))
-                continue
-            }
-            if (!entry.isFile()) continue
-            const rel = path
-                .relative(root, path.join(dir, entry.name))
-                .split(path.sep)
-                .join('/')
-            if (matches(rel)) found.push(rel)
-        }
+  const visit = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name.startsWith("."))
+          continue;
+        visit(path.join(dir, entry.name));
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const rel = path
+        .relative(root, path.join(dir, entry.name))
+        .split(path.sep)
+        .join("/");
+      if (matches(rel)) found.push(rel);
     }
+  };
 
-    visit(root)
-    return found.sort()
+  visit(root);
+  return found.sort();
 }

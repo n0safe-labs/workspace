@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-import { PkgBuilderService, modeFromEnv } from './services/pkg-builder.service'
-import { PkgConfigService } from './services/pkg-config.service'
-import { die } from './utils/errors'
-import type { BuildMode } from './config'
+import { PkgBuilderService, modeFromEnv } from "./services/pkg-builder.service";
+import { PkgConfigService } from "./services/pkg-config.service";
+import { die } from "./utils/errors";
+import type { BuildMode } from "./config";
 
 /**
  * Variant child entry.
@@ -20,41 +20,41 @@ import type { BuildMode } from './config'
  * It deliberately does NOT boot Nest/commander: the child needs one service
  * call, and paying the CLI bootstrap per variant would be pure overhead.
  */
-const VARIANT_PREFIX = '--variant='
-const MODE_PREFIX = '--mode='
-const OUT_ROOT_PREFIX = '--out-root='
+const VARIANT_PREFIX = "--variant=";
+const MODE_PREFIX = "--mode=";
+const OUT_ROOT_PREFIX = "--out-root=";
 
 /** Read a `--flag=value` argument, or `undefined`. */
 function flag(prefix: string): string | undefined {
-    return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length)
+  return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
 }
 
 async function main(): Promise<void> {
-    const variant = flag(VARIANT_PREFIX)
-    if (variant === undefined) {
-        die('variant child requires --variant=<development|production>')
-    }
-    if (variant !== 'development' && variant !== 'production') {
-        die(`unknown variant: ${variant}`)
-    }
+  const variant = flag(VARIANT_PREFIX);
+  if (variant === undefined) {
+    die("variant child requires --variant=<development|production>");
+  }
+  if (variant !== "development" && variant !== "production") {
+    die(`unknown variant: ${variant}`);
+  }
 
-    const mode = (flag(MODE_PREFIX) ?? modeFromEnv()) as BuildMode
-    if (mode !== 'dev' && mode !== 'prod') {
-        die(`unknown mode: ${String(mode)}`)
-    }
+  const mode = (flag(MODE_PREFIX) ?? modeFromEnv()) as BuildMode;
+  if (mode !== "dev" && mode !== "prod") {
+    die(`unknown mode: ${String(mode)}`);
+  }
 
-    const config = await PkgConfigService.create(process.cwd())
+  const config = await PkgConfigService.create(process.cwd());
 
-    // The parent assembles the whole tree in a staging directory and swaps it in
-    // when the build succeeds, so this child must write THERE rather than into the
-    // live `dist` — including when the paths are read back from the config.
-    const outRoot = flag(OUT_ROOT_PREFIX)
-    if (outRoot !== undefined) config.redirectOutput(outRoot)
+  // The parent assembles the whole tree in a staging directory and swaps it in
+  // when the build succeeds, so this child must write THERE rather than into the
+  // live `dist` — including when the paths are read back from the config.
+  const outRoot = flag(OUT_ROOT_PREFIX);
+  if (outRoot !== undefined) config.redirectOutput(outRoot);
 
-    const builder = new PkgBuilderService(config)
-    await builder.buildVariant(mode, variant)
+  const builder = new PkgBuilderService(config);
+  await builder.buildVariant(mode, variant);
 }
 
 void main().catch((error: unknown) => {
-    die(error instanceof Error ? error.message : String(error))
-})
+  die(error instanceof Error ? error.message : String(error));
+});

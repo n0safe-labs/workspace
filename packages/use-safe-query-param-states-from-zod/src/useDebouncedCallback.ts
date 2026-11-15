@@ -3,7 +3,7 @@
  * `useSafeQueryParamStatesFromZod`. Kept separate so the main hook file
  * stays focused on its public contract.
  */
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from "react";
 
 /**
  * Debounce a callback. The returned function delays the original
@@ -13,33 +13,33 @@ import { useCallback, useEffect, useRef } from 'react'
  * Cleanup runs on unmount to avoid stale timer firings.
  */
 export function useDebouncedCallback<T extends (...args: never[]) => unknown>(
-    callback: T,
-    delay: number
+  callback: T,
+  delay: number,
 ): (...args: Parameters<T>) => void {
-    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const callbackRef = useRef<T>(callback)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const callbackRef = useRef<T>(callback);
 
-    useEffect(() => {
-        callbackRef.current = callback
-    }, [callback])
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
 
-    useEffect(() => {
-        return () => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current)
-            }
-        }
-    }, [])
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, []);
 
-    return useCallback(
-        (...args: Parameters<T>) => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current)
-            }
-            timeoutRef.current = setTimeout(() => {
-                callbackRef.current(...args)
-            }, delay)
-        },
-        [delay]
-    )
+  return useCallback(
+    (...args: Parameters<T>) => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      timeoutRef.current = setTimeout(() => {
+        callbackRef.current(...args);
+      }, delay);
+    },
+    [delay],
+  );
 }

@@ -1,4 +1,4 @@
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 /**
  * Build configuration for `@n0safe-labs/runthenkill`.
@@ -12,10 +12,10 @@ import { build } from '@n0safe-labs/pkg-build/config'
  * production image.
  */
 export default build({
-    root: 'src',
-    entries: ['index.ts'],
-    formats: ['cjs'],
-    flat: true,
-    target: 'node',
-    splitting: false,
-})
+  root: "src",
+  entries: ["index.ts"],
+  formats: ["cjs"],
+  flat: true,
+  target: "node",
+  splitting: false,
+});

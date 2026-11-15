@@ -4,43 +4,43 @@
 // runs against a real DOM environment. We keep a minimal smoke test
 // here to verify the build pipeline of the new package.
 
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { getZodObjectDefaults } from '@n0safe-labs/use-safe-query-param-states-from-zod/defaults'
-import { mergeWithDefaults } from '@n0safe-labs/use-safe-query-param-states-from-zod/merge'
-import { createParserForZodField } from '@n0safe-labs/use-safe-query-param-states-from-zod/parsers'
+import { getZodObjectDefaults } from "@n0safe-labs/use-safe-query-param-states-from-zod/defaults";
+import { mergeWithDefaults } from "@n0safe-labs/use-safe-query-param-states-from-zod/merge";
+import { createParserForZodField } from "@n0safe-labs/use-safe-query-param-states-from-zod/parsers";
 
-describe('package smoke', () => {
-    it('derives defaults from a Zod schema', () => {
-        const schema = z.object({
-            q: z.string().default('hello'),
-            page: z.number().int().default(2),
-        })
+describe("package smoke", () => {
+  it("derives defaults from a Zod schema", () => {
+    const schema = z.object({
+      q: z.string().default("hello"),
+      page: z.number().int().default(2),
+    });
 
-        const defaults = getZodObjectDefaults(schema)
-        expect(defaults).toEqual({ q: 'hello', page: 2 })
-    })
+    const defaults = getZodObjectDefaults(schema);
+    expect(defaults).toEqual({ q: "hello", page: 2 });
+  });
 
-    it('builds parsers for a Zod schema', () => {
-        const schema = z.object({
-            q: z.string().default('hello'),
-            page: z.number().int().default(2),
-            flag: z.boolean().default(true),
-        })
+  it("builds parsers for a Zod schema", () => {
+    const schema = z.object({
+      q: z.string().default("hello"),
+      page: z.number().int().default(2),
+      flag: z.boolean().default(true),
+    });
 
-        const parser = createParserForZodField(schema.shape.q)
-        expect(typeof parser.parse).toBe('function')
-        expect(typeof parser.serialize).toBe('function')
-    })
+    const parser = createParserForZodField(schema.shape.q);
+    expect(typeof parser.parse).toBe("function");
+    expect(typeof parser.serialize).toBe("function");
+  });
 
-    it('merges raw values with defaults', () => {
-        const schema = z.object({
-            q: z.string().default('hello'),
-            page: z.number().int().default(2),
-        })
+  it("merges raw values with defaults", () => {
+    const schema = z.object({
+      q: z.string().default("hello"),
+      page: z.number().int().default(2),
+    });
 
-        const merged = mergeWithDefaults(schema, { q: 'world' })
-        expect(merged).toEqual({ q: 'world', page: 2 })
-    })
-})
+    const merged = mergeWithDefaults(schema, { q: "world" });
+    expect(merged).toEqual({ q: "world", page: 2 });
+  });
+});

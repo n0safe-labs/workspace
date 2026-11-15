@@ -1,5 +1,5 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from "vitest/config";
 
 /**
  * `@n0safe-labs/pkg-build` is a build tool: its tests cover the config resolver and
@@ -8,8 +8,8 @@ import { defineConfig } from 'vitest/config'
  * contribute test files.
  */
 export default defineConfig({
-    test: {
-        environment: 'node',
-        include: ['src/**/*.{test,spec}.ts'],
-    },
-})
+  test: {
+    environment: "node",
+    include: ["src/**/*.{test,spec}.ts"],
+  },
+});
