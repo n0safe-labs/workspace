@@ -84,8 +84,7 @@ Releases stay here (`bun run publish:dry`, then the release workflow), whatever 
 | --- | --- | --- |
 | `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org packages | one job per concern (build, type-check, test), each running only the workspaces affected since the base commit, only when `packages/`, `tooling/`, the lockfile or turbo config changed, **without** product submodules |
-| `.github/workflows/repo.yml` | org root | repo shape: `check:boundaries`, on every change, with no install |
+| `.github/workflows/ci.yml` | org | one job, one filtered `turbo run`: `check:boundaries` on the root plus `build`, `type-check`, `test` on the workspaces affected since the base commit, **without** product submodules |
 | `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
 | `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
 
@@ -109,20 +108,31 @@ So nothing shares a whole pipeline. Only the repetitive **steps** are shared, as
 
 Checkout stays in the job: a shared action must not decide the ref.
 
-The three scopes, each with its own pipeline:
+The scopes, each with its own pipeline:
 
-| Scope | Workflow | Triggered by |
+| Scope | Workflow | Runs |
 | --- | --- | --- |
-| repo shape | `repo.yml` | every push and PR; needs Bun only, not the install |
-| org packages | `ci.yml` | `packages/**`, `tooling/**`, `bun.lock`, `turbo.json`; one job per concern, affected workspaces only |
-| each product | the product's own `.github/workflows/ci.yml` | the product's own changes; its own steps, runner and services, composed from the same prefab or from nothing |
+| the org repo | `ci.yml` | one job, one `turbo run`: the root boundary check plus every task of every workspace affected since the base commit |
+| each product | the product's own `.github/workflows/ci.yml` | its own changes; its own steps, runner and services, composed from the same prefab or from nothing |
+
+The org pipeline is one Turbo invocation on purpose: Turbo already owns the graph, the task dependencies
+and the affected filter, so a job per command only pays the install several times.
+
+```bash
+bunx turbo run check:boundaries build type-check test --filter="//" --filter='...[origin/main]'
+```
+
+`--filter="//"` is the root package: `check:boundaries` reads the whole tree, so it is declared as
+`//#check:boundaries` in `turbo.json` and runs once, on the root — not once per workspace, and not
+recursing into the root `build` script. `--filter='...[<base>]'` is everything changed since the base plus
+its dependents.
 
 To customise, in order of preference:
 
 1. **One workspace, different behaviour for a task** — its `package.json` script and `turbo.json` inputs.
    `turbo run test` runs whatever `test` means there; a workspace that defines no `test` is skipped.
-2. **One workspace, extra CI** — a job in `ci.yml`, or its own workflow with a narrower `paths:`, built from
-   `actions/checkout`, `setup-env`, its command, `save-cache`. It never touches another package's job.
+2. **One workspace, extra CI** — a Turbo task if it is a command, a job in `ci.yml` if it is not, or its own
+   workflow with a narrower `paths:`. Either way it never touches another package's job.
 3. **A product that differs in kind** (not Bun, needs a browser, needs services, ships Docker) — its own
    workflow, its own runner, its own steps. The prefab is optional; only what repeats gets reused.
 

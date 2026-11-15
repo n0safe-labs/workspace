@@ -9,7 +9,7 @@ personal repository (`origin`) is never touched.
 | --- | --- | --- |
 | `<org>/.github` | org profile, reusable `bun-ci` workflow, and the shared step prefabs (`actions/setup-env`, `actions/save-cache`) | -- |
 | `<org>/catalog` | the product listing: one `products/<name>.json` per product (repo, branch, category) | `validate.yml` |
-| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (build, type-check, test over affected packages, on package changes), `repo.yml` (boundaries, every change), `release.yml` (manual publish, dry-run by default) |
+| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (one filtered `turbo run`: boundaries + build + type-check + test on affected packages), `release.yml` (manual publish, dry-run by default) |
 | `<org>/deployer` | the Deployer product **with the full history of the original repository** | `ci.yml` via `bun-ci` (self-containment check, type-check, build). **No deploy.** The old deploy workflow is parked in `.github/workflows-disabled/`. |
 | `<org>/agent-platform` | the agent-platform product | `ci.yml` via `bun-ci` |
 
