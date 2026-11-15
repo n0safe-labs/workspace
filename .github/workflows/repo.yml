@@ -1,0 +1,28 @@
+# The repo-shape check: does the org still work with zero products, and is every package still publishable
+# outside this repo? It reads the tree and the manifests only, so it needs Bun and no install, and it runs on
+# every change — a product added to a manifest is exactly the kind of thing that must not slip through.
+name: repo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boundaries:
+    name: boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+      - run: bun run check:boundaries

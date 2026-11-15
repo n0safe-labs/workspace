@@ -1,22 +1,40 @@
-# CI for the org repo. One job per concern, composed here and not hidden in a shared workflow, so a
-# package can add its own job below without touching anyone else's.
+# CI for the org packages: one job per concern, composed here, over the workspaces affected since the
+# base commit. Repetitive steps come from n0safe-labs/.github/actions (see the org README): the jobs are
+# ours, the boilerplate is not.
 #
-# Repetitive steps come from `.github/actions/`:
-#   setup-env   Bun, the base branch, the caches, the locked install
-#   save-cache  writes the Turborepo task cache (last step, `if: always()`)
+# Everything else is scoped on purpose:
+#   - repo shape (boundaries) is .github/workflows/repo.yml: it does not need this install, and it must run
+#     even when no package changed.
+#   - each product has its own repository and its own pipeline, composed from the same prefab. Nothing here
+#     assumes anything about a product.
+#   - what a task does for a workspace is that workspace's own package.json script; a workspace opts in to a
+#     task by defining it, and is skipped otherwise.
 #
-# Every task job runs only the workspaces affected since the base commit (`--filter ...[<base>]`, plus
-# their dependents), and the workspaces themselves decide what the task does through their own
-# package.json scripts — a package opts in to a task by defining it.
+# `paths` keeps the jobs from starting at all on changes that cannot affect a package.
 name: ci
 
 on:
   push:
     branches: [main]
+    paths:
+      - packages/**
+      - tooling/**
+      - bun.lock
+      - bunfig.toml
+      - turbo.json
+      - .github/workflows/ci.yml
   pull_request:
+    paths:
+      - packages/**
+      - tooling/**
+      - bun.lock
+      - bunfig.toml
+      - turbo.json
+      - .github/workflows/ci.yml
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -25,26 +43,10 @@ concurrency:
 env:
   # What turbo diffs against: the PR base, or the previous commit once merged.
   TURBO_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
-  # One fixed cache location, so setup-env and save-cache always agree.
   TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo-cache
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  boundaries:
-    name: boundaries
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-env
-        with:
-          base-ref: ''
-          turbo-cache: 'false'
-      # Not a turbo task: it inspects the repo shape, not a workspace.
-      - run: bun run check:boundaries
-
   build:
     name: build
     runs-on: ubuntu-latest
@@ -53,10 +55,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup-env
+      - uses: n0safe-labs/.github/actions/setup-env@main
       - run: bunx turbo run build --filter="...[${TURBO_BASE}]"
       - if: always()
-        uses: ./.github/actions/save-cache
+        uses: n0safe-labs/.github/actions/save-cache@main
 
   type-check:
     name: type-check
@@ -66,10 +68,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup-env
+      - uses: n0safe-labs/.github/actions/setup-env@main
       - run: bunx turbo run type-check --filter="...[${TURBO_BASE}]"
       - if: always()
-        uses: ./.github/actions/save-cache
+        uses: n0safe-labs/.github/actions/save-cache@main
 
   test:
     name: test
@@ -79,24 +81,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup-env
+      - uses: n0safe-labs/.github/actions/setup-env@main
       - run: bunx turbo run test --filter="...[${TURBO_BASE}]"
       - if: always()
-        uses: ./.github/actions/save-cache
+        uses: n0safe-labs/.github/actions/save-cache@main
 
   # ---------------------------------------------------------------------------------------------------
-  # Add a job for one package here. Copy this, change the filter and the command; setup-env and
-  # save-cache are all the boilerplate there is.
+  # A package that needs more than build/type-check/test adds a job here, or its own workflow file with a
+  # narrower `paths`. Copy this; the prefab is all the boilerplate there is.
   #
   #   ui-visual:
   #     runs-on: ubuntu-latest
   #     steps:
   #       - uses: actions/checkout@v4
   #         with: { fetch-depth: 0 }
-  #       - uses: ./.github/actions/setup-env
+  #       - uses: n0safe-labs/.github/actions/setup-env@main
   #       - run: bunx turbo run test --filter=@n0safe-labs/ui
   #       - if: always()
-  #         uses: ./.github/actions/save-cache
+  #         uses: n0safe-labs/.github/actions/save-cache@main
   #
   # lint is the same shape (`bunx turbo run lint --filter="...[${TURBO_BASE}]"`), left out until the
   # pre-existing failures are fixed: @n0safe-labs/ui reports 72 errors / 25 warnings, @n0safe-labs/logger

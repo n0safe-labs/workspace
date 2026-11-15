@@ -7,10 +7,9 @@ personal repository (`origin`) is never touched.
 
 | Repository | Content | CI |
 | --- | --- | --- |
-| `<org>/.github` | org profile, reusable `bun-ci` workflow | -- |
-| `<org>/<package>` (18, **archived**) | one org package each, from the first split. They now live as plain directories in `<org>/workspace`; keep them read-only as the per-package history record | -- |
+| `<org>/.github` | org profile, reusable `bun-ci` workflow, and the shared step prefabs (`actions/setup-env`, `actions/save-cache`) | -- |
 | `<org>/catalog` | the product listing: one `products/<name>.json` per product (repo, branch, category) | `validate.yml` |
-| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (boundaries, build, type-check, test), `release.yml` (manual publish, dry-run by default) |
+| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (build, type-check, test over affected packages, on package changes), `repo.yml` (boundaries, every change), `release.yml` (manual publish, dry-run by default) |
 | `<org>/deployer` | the Deployer product **with the full history of the original repository** | `ci.yml` via `bun-ci` (self-containment check, type-check, build). **No deploy.** The old deploy workflow is parked in `.github/workflows-disabled/`. |
 | `<org>/agent-platform` | the agent-platform product | `ci.yml` via `bun-ci` |
 
@@ -178,6 +177,36 @@ The PRs share a branch name; each body gets a `ws-linked` block listing its sibl
 package PRs, run `ws impact` and release, bump the products, then merge the product PRs.
 
 Edit org packages directly in this repo (`packages/*`, `tooling/*`, one commit, one CI run) and products in their own clones.
+
+## Product pipelines
+
+Every product owns `.github/workflows/` in its own repository, because every product is different: a different
+stack, a different runtime, different services, a different deploy. Nothing here assumes otherwise.
+
+Compose the job from the org prefab when it fits, skip it when it does not:
+
+```yaml
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: n0safe-labs/.github/actions/setup-env@main
+        with:
+          working-directory: .
+          node-auth-token: '${{ secrets.PACKAGES_TOKEN }}'
+      - run: bun run check:self-contained
+      - run: bun run type-check
+      - if: always()
+        uses: n0safe-labs/.github/actions/save-cache@main
+```
+
+A product that is not a Bun project, needs a browser, needs Postgres, or ships Docker writes its own steps and
+ignores the prefab. That file belongs to the product: add, remove and reorder freely.
+
+`bun-ci.yml` still exists for a repository that deliberately wants no pipeline of its own. It is a convenience,
+not the intended shape: it owns the whole job, so it cannot grow a step.
 
 ## CI caching
 

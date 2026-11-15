@@ -84,7 +84,8 @@ Releases stay here (`bun run publish:dry`, then the release workflow), whatever 
 | --- | --- | --- |
 | `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org | one job per concern (boundaries, build, type-check, test), each running only the workspaces affected since the base commit, **without** product submodules |
+| `.github/workflows/ci.yml` | org packages | one job per concern (build, type-check, test), each running only the workspaces affected since the base commit, only when `packages/`, `tooling/`, the lockfile or turbo config changed, **without** product submodules |
+| `.github/workflows/repo.yml` | org root | repo shape: `check:boundaries`, on every change, with no install |
 | `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
 | `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
 
@@ -92,35 +93,41 @@ Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and stan
 `bun.lock` does not depend on the mode. A stale lockfile or a vendored package that moved past its range fails
 `--frozen-lockfile` in the standalone job, which is the guard.
 
-## CI: jobs stay local, repetitive steps are shared
+## CI: three scopes, prefab steps, no shared pipeline
 
-Reusable *workflows* are all-or-nothing: a called workflow owns the whole job, so one package that needs an
-extra step forces a change on every caller. That is why the 19 package repos ended up with 38 copies of two
-identical files, and why nothing could diverge.
+Products are not the same everywhere. A reusable *workflow* is all-or-nothing: it owns the whole job, so one
+product that needs an extra step forces a change on every caller. That is how the 19 package repos ended up
+with 38 byte-identical files that could not diverge.
 
-So the org repo composes its own jobs in `.github/workflows/ci.yml`, and shares only the *steps* that are
-genuinely repetitive, as composite actions:
+So nothing shares a whole pipeline. Only the repetitive **steps** are shared, as composite actions in
+[`n0safe-labs/.github/actions`](https://github.com/n0safe-labs/.github):
 
-| `.github/actions/` | What it does |
+| Action | What it does |
 | --- | --- |
-| `setup-env` | fetches the base branch, installs Bun, caches and installs from `bun.lock`, restores the Turborepo cache. Inputs: `bun-version`, `frozen-lockfile`, `base-ref`, `turbo-cache` |
+| `setup-env` | fetches the base branch, installs Bun, caches and installs from the lockfile, restores the Turborepo cache. Inputs: `working-directory`, `bun-version`, `frozen-lockfile`, `base-ref`, `turbo-cache`, `node-auth-token` |
 | `save-cache` | writes the Turborepo cache; last step of a job with `if: always()` |
 
-Checkout stays in the job, because a local action cannot run before the repo is checked out.
+Checkout stays in the job: a shared action must not decide the ref.
 
-To customise CI, in order of preference:
+The three scopes, each with its own pipeline:
 
-1. **One workspace, different behaviour for a task** — it is that workspace's `package.json` script and its
-   `turbo.json` inputs. `turbo run test` runs whatever `test` means there; a workspace that defines no `test`
-   is simply skipped.
-2. **One workspace, extra CI** — add a job to `.github/workflows/ci.yml` (or a new workflow file with a
-   `paths:` filter) with `actions/checkout`, `./.github/actions/setup-env`, your command, and
-   `./.github/actions/save-cache`. A package's own job never touches anyone else's.
-3. **A whole different pipeline** — write the workflow. Nothing is imported; the two actions above are the
-   only prefab, and a job can skip them entirely.
+| Scope | Workflow | Triggered by |
+| --- | --- | --- |
+| repo shape | `repo.yml` | every push and PR; needs Bun only, not the install |
+| org packages | `ci.yml` | `packages/**`, `tooling/**`, `bun.lock`, `turbo.json`; one job per concern, affected workspaces only |
+| each product | the product's own `.github/workflows/ci.yml` | the product's own changes; its own steps, runner and services, composed from the same prefab or from nothing |
 
-Product repos (separate repositories) still call the org `bun-ci.yml` when they want the zero-config version;
-that reusable workflow is a convenience for them, not a constraint on this repo.
+To customise, in order of preference:
+
+1. **One workspace, different behaviour for a task** — its `package.json` script and `turbo.json` inputs.
+   `turbo run test` runs whatever `test` means there; a workspace that defines no `test` is skipped.
+2. **One workspace, extra CI** — a job in `ci.yml`, or its own workflow with a narrower `paths:`, built from
+   `actions/checkout`, `setup-env`, its command, `save-cache`. It never touches another package's job.
+3. **A product that differs in kind** (not Bun, needs a browser, needs services, ships Docker) — its own
+   workflow, its own runner, its own steps. The prefab is optional; only what repeats gets reused.
+
+`bun-ci.yml` in `n0safe-labs/.github` remains for a repository that deliberately wants no pipeline of its own.
+It is a convenience, not the intended shape.
 
 ## Turning `vendor/` into submodules
 

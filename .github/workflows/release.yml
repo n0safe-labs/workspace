@@ -28,7 +28,7 @@ jobs:
           node-version: 22
           registry-url: https://npm.pkg.github.com
           scope: '@${{ github.repository_owner }}'
-      - uses: ./.github/actions/setup-env
+      - uses: n0safe-labs/.github/actions/setup-env@main
         with:
           base-ref: ''
           turbo-cache: 'false'
