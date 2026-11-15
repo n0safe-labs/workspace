@@ -1,6 +1,13 @@
-# CI for the org repo: every package and tooling workspace in one run, through the reusable workflow.
-# It installs with a frozen lockfile from the committed bun.lock, then builds, type-checks and tests.
-# Sources resolve to this repo's workspaces, so nothing is fetched from GitHub Packages here.
+# CI for the org repo. One job per concern, composed here and not hidden in a shared workflow, so a
+# package can add its own job below without touching anyone else's.
+#
+# Repetitive steps come from `.github/actions/`:
+#   setup-env   Bun, the base branch, the caches, the locked install
+#   save-cache  writes the Turborepo task cache (last step, `if: always()`)
+#
+# Every task job runs only the workspaces affected since the base commit (`--filter ...[<base>]`, plus
+# their dependents), and the workspaces themselves decide what the task does through their own
+# package.json scripts — a package opts in to a task by defining it.
 name: ci
 
 on:
@@ -10,20 +17,90 @@ on:
 
 permissions:
   contents: read
-  # the called workflow declares packages: read; a caller that does not grant it fails at startup
-  packages: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # What turbo diffs against: the PR base, or the previous commit once merged.
+  TURBO_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+  # One fixed cache location, so setup-env and save-cache always agree.
+  TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo-cache
+  TURBO_TELEMETRY_DISABLED: '1'
+
 jobs:
-  ci:
-    uses: n0safe-labs/.github/.github/workflows/bun-ci.yml@main
-    with:
-      scripts: |
-        check:boundaries
-        build
-        type-check
-        test
-    secrets: inherit
+  boundaries:
+    name: boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-env
+        with:
+          base-ref: ''
+          turbo-cache: 'false'
+      # Not a turbo task: it inspects the repo shape, not a workspace.
+      - run: bun run check:boundaries
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-env
+      - run: bunx turbo run build --filter="...[${TURBO_BASE}]"
+      - if: always()
+        uses: ./.github/actions/save-cache
+
+  type-check:
+    name: type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-env
+      - run: bunx turbo run type-check --filter="...[${TURBO_BASE}]"
+      - if: always()
+        uses: ./.github/actions/save-cache
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-env
+      - run: bunx turbo run test --filter="...[${TURBO_BASE}]"
+      - if: always()
+        uses: ./.github/actions/save-cache
+
+  # ---------------------------------------------------------------------------------------------------
+  # Add a job for one package here. Copy this, change the filter and the command; setup-env and
+  # save-cache are all the boilerplate there is.
+  #
+  #   ui-visual:
+  #     runs-on: ubuntu-latest
+  #     steps:
+  #       - uses: actions/checkout@v4
+  #         with: { fetch-depth: 0 }
+  #       - uses: ./.github/actions/setup-env
+  #       - run: bunx turbo run test --filter=@n0safe-labs/ui
+  #       - if: always()
+  #         uses: ./.github/actions/save-cache
+  #
+  # lint is the same shape (`bunx turbo run lint --filter="...[${TURBO_BASE}]"`), left out until the
+  # pre-existing failures are fixed: @n0safe-labs/ui reports 72 errors / 25 warnings, @n0safe-labs/logger
+  # fails too. A package can enable it for itself alone with `--filter=@<org>/<name>` the moment it is clean.
+  #
+  # format:check is also left out: type-guards and logger currently drift from the prettier config.
+  # ---------------------------------------------------------------------------------------------------

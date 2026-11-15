@@ -76,7 +76,7 @@ their content lives here as plain directories. `scripts/set-org.ts` applies the 
 
 `scripts/split-repos.sh` (dry run by default) plans `git subtree split` of every org package and product,
 keeping history. After pushing, replace each directory with a submodule (`git submodule add <url> <dir>`).
-Org package releases: publish from the package repo (`bun publish`), bump the range in consumers.
+Releases stay here (`bun run publish:dry`, then the release workflow), whatever the layout.
 
 ## Checks and CI
 
@@ -84,13 +84,43 @@ Org package releases: publish from the package repo (`bun publish`), bump the ra
 | --- | --- | --- |
 | `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org | install `--frozen-lockfile`, boundaries, build, type-check, test over every workspace, **without** product submodules |
+| `.github/workflows/ci.yml` | org | one job per concern (boundaries, build, type-check, test), each running only the workspaces affected since the base commit, **without** product submodules |
 | `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
 | `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
 
 Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and standalone (submodules), so a product's
 `bun.lock` does not depend on the mode. A stale lockfile or a vendored package that moved past its range fails
 `--frozen-lockfile` in the standalone job, which is the guard.
+
+## CI: jobs stay local, repetitive steps are shared
+
+Reusable *workflows* are all-or-nothing: a called workflow owns the whole job, so one package that needs an
+extra step forces a change on every caller. That is why the 19 package repos ended up with 38 copies of two
+identical files, and why nothing could diverge.
+
+So the org repo composes its own jobs in `.github/workflows/ci.yml`, and shares only the *steps* that are
+genuinely repetitive, as composite actions:
+
+| `.github/actions/` | What it does |
+| --- | --- |
+| `setup-env` | fetches the base branch, installs Bun, caches and installs from `bun.lock`, restores the Turborepo cache. Inputs: `bun-version`, `frozen-lockfile`, `base-ref`, `turbo-cache` |
+| `save-cache` | writes the Turborepo cache; last step of a job with `if: always()` |
+
+Checkout stays in the job, because a local action cannot run before the repo is checked out.
+
+To customise CI, in order of preference:
+
+1. **One workspace, different behaviour for a task** — it is that workspace's `package.json` script and its
+   `turbo.json` inputs. `turbo run test` runs whatever `test` means there; a workspace that defines no `test`
+   is simply skipped.
+2. **One workspace, extra CI** — add a job to `.github/workflows/ci.yml` (or a new workflow file with a
+   `paths:` filter) with `actions/checkout`, `./.github/actions/setup-env`, your command, and
+   `./.github/actions/save-cache`. A package's own job never touches anyone else's.
+3. **A whole different pipeline** — write the workflow. Nothing is imported; the two actions above are the
+   only prefab, and a job can skip them entirely.
+
+Product repos (separate repositories) still call the org `bun-ci.yml` when they want the zero-config version;
+that reusable workflow is a convenience for them, not a constraint on this repo.
 
 ## Turning `vendor/` into submodules
 
