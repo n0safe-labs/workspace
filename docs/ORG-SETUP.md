@@ -21,9 +21,9 @@ and commit; the history of the packages that moved out of Deployer is in the `de
 
 ```bash
 git config --global url."git@github.com:<org>/".insteadOf "https://github.com/<org>/"   # or your SSH alias; private repos
-git clone --recurse-submodules git@github.com:<org>/workspace.git && cd workspace
+git clone git@github.com:<org>/workspace.git && cd workspace
 bun install
-bun run ws init                            # checks git/bun/gh + GitHub login and scopes, fetches submodules and the catalog
+bun run ws init                            # checks git/bun/gh + GitHub login and scopes, fetches the catalog
 bun run ws products list                   # what the catalog offers
 bun run ws products add deployer           # clone into products/internal/deployer and install it
 bun run ws products remove deployer        # delete the checkout (refuses on unpushed work unless --force)
@@ -53,18 +53,11 @@ bun run product deployer install && bun run product agent-platform install
 bun run check:boundaries && bun run build && bun run type-check
 ```
 
-## 4. Create the repositories (dry run first)
+## 4. Repositories
 
-```bash
-bash scripts/org-bootstrap.sh --org <org> --ssh-host github.com-perso --keep-history deployer --replace deployer
-bash scripts/org-bootstrap.sh --org <org> --ssh-host github.com-perso --keep-history deployer --replace deployer --execute
-```
-
-- Existing repositories are **skipped**, unless named in `--replace` (those are force-pushed). Use `--only a,b` to limit the run.
-- `--keep-history deployer` pushes every branch and tag of this checkout (local branches, plus origin branches without a local
-  twin; stashes are not included) and adds the split as one commit on top of the current branch, which becomes the default branch.
-  A throwaway import-only `main` from an earlier run is removed.
-- The script refuses to run against the owner of `origin`, scans for secrets and aborts on real-looking ones.
+Five of them, all created: `workspace` (this one), `.github` (the CI prefabs), `catalog` (the product listing), and
+one per product. A new product means `gh repo create <org>/<name> --private`, an entry in `catalog`, and a CI file
+in that product composed from the prefabs — nothing in this repo changes.
 
 ## 5. Org settings (one time)
 
@@ -113,27 +106,26 @@ not rewrite the committed lockfile (pass `--save` to override).
 ## 8. Daily development
 
 ```bash
-git config --global url."git@github.com:<org>/".insteadOf "https://github.com/<org>/"   # private submodules over SSH
-git clone --recurse-submodules git@github.com:<org>/workspace.git && cd workspace
+git config --global url."git@github.com:<org>/".insteadOf "https://github.com/<org>/"   # private repos over SSH
+git clone git@github.com:<org>/workspace.git && cd workspace
 bun install
 bun run ws products add deployer              # clone + install; org packages come from the registry (like CI)
 bun run ws products add deployer --local      # same, but with this workspace's own packages
 ```
 
-### How the checkout is linked to GitHub (`ws remotes`)
+### How the checkout is linked to GitHub
 
-A workspace checkout has two kinds of links, and none of them should point at an account's old single repository:
+A workspace checkout has two kinds of links, and neither points at an account's old single repository:
 
 - the **root** is a clone of `<org>/workspace`, and it holds the org packages and tooling directly;
 - each **product** (`products/<category>/<name>`) is a clone of its OWN repository.
 
 ```bash
-bash .tmp/new-workspace.sh [dir]   # create a correctly linked checkout from scratch (default ~/Bureau/projects/workspace)
-bun run ws remotes                 # print every link, its branch and state; exits 1 if anything points outside the org
+bun run ws status                  # every active org repository, its default branch and last CI run
 ```
 
-An old pre-split checkout (where one repository holds everything) is not converted in place: its history and uncommitted work belong
-to that repository. Keep it as it is, and use `python3 .tmp/v3-vs-org.py` to list what exists only there before retiring it.
+An old pre-split checkout (where one repository holds everything) is not converted in place: its history and
+uncommitted work belong to that repository.
 
 ### Local packages: opt in and out
 
@@ -159,22 +151,10 @@ bun run ws impact deployer
 ```
 
 Read-only. It lists packages whose version is not on the registry, or whose shipped files differ from the release tag of
-their current version (`<package>@<version>`, a git tag in the package's repository), plus uncommitted and unpushed work.
-`ws publish --execute` creates the tags for what it releases. Packages released before tags existed show `?` until you run
-`bun run ws tag --baseline --push` once, which records their current state as "what is published". It then prints a release order (dependencies first) and, per product, whether
-the range already allows the new version (relock only) or needs a bump.
-
-### One change across repositories: linked PRs (`ws pr`)
-
-```bash
-bun run ws pr start feat/x                       # branch named in every repo that has uncommitted changes
-# ...commit in each repo, or let create do it:
-bun run ws pr create --title "feat: x" --commit "feat: x"     # push + open a PR in each, each listing the others
-bun run ws pr status                             # state, checks, review of the whole set, packages first
-```
-
-The PRs share a branch name; each body gets a `ws-linked` block listing its siblings. Nothing is merged for you: merge the
-package PRs, run `ws impact` and release, bump the products, then merge the product PRs.
+their current version (`<package>@<version>` in this repository), plus uncommitted and unpushed work. Tag a release when
+you publish one (`git tag @<org>/<name>@<version> && git push --tags`); a published version without a tag shows `?`.
+It then prints a release order (dependencies first) and, per product, whether the range already allows the new version
+(relock only) or needs a bump.
 
 Edit org packages directly in this repo (`packages/*`, `tooling/*`, one commit, one CI run) and products in their own clones.
 

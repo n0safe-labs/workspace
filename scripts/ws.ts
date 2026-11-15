@@ -1,21 +1,16 @@
 #!/usr/bin/env bun
 /**
- * ws: the workspace CLI. The workspace is the org's dev superproject: the org packages are git submodules (packages/*,
- * tooling/*), and products are separate repositories cloned under products/<category>/<name>. The product listing lives in
- * the org's `catalog` repository.
+ * ws: the workspace CLI. The org lives in this repository (packages/*, tooling/*); products are separate repositories
+ * cloned under products/<category>/<name>. The product listing lives in the org's `catalog` repository.
  *
- *   bun run ws init [--products a,b] [--no-install]   check tools + GitHub login, configure git, fetch submodules and the catalog
+ *   bun run ws init [--products a,b] [--no-install]   check tools + GitHub login, fetch the catalog, install
  *   bun run ws doctor                                  what is missing, without changing anything
  *   bun run ws products list [--installed]             the catalog, marking what is checked out
  *   bun run ws products add <name...> [--no-install] [--local]   clone from the catalog into products/<category>/<name> and install (--local: with the workspace's own org packages)
  *   bun run ws products remove <name...> [--force] [--yes]   delete a checkout (refuses on unpushed work unless --force)
  *   bun run ws products update [name...]               fast-forward the checkouts
- *   bun run ws packages update                         move the package submodules to the latest of their default branch
  *   bun run ws link <status|on|off|sync|watch> [product]   use the LOCAL org packages in a product (opt in/out), see scripts/ws-link.ts
  *   bun run ws impact [product...]                     what must be released because of local changes, and what each product must do after
- *   bun run ws tag [--baseline] [--push]               record release tags (<package>@<version>); `ws publish --execute` does it for you
- *   bun run ws pr <start|create|status> ...            one change across repositories as linked PRs, see scripts/ws-pr.ts
- *   bun run ws remotes                                 how this checkout is linked to GitHub (root -> workspace, packages and products -> their own repos)
  *   bun run ws status                                  every org repository: default branch, last CI run
  *   bun run ws env                                     how to export NODE_AUTH_TOKEN for GitHub Packages
  *   bun run ws secrets packages-token                  set PACKAGES_TOKEN as a secret on every org repository (from $PACKAGES_TOKEN or a hidden prompt)
@@ -129,9 +124,8 @@ function doctor(): boolean {
     const member = run(['gh', 'api', `user/memberships/orgs/${ORG}`, '--jq', '.role'])
     member.code === 0 ? ok(`member of ${ORG} (${member.out.trim()})`) : (bad(`not a member of ${ORG}`), (good = false))
     console.log('workspace')
-    const subs = git(['submodule', 'status']).out.split('\n').filter(Boolean)
-    const missing = subs.filter((l) => l.startsWith('-')).length
-    subs.length === 0 ? warn('no submodules (is this the workspace clone?)') : missing ? (bad(`${missing}/${subs.length} submodules not initialised: bun run ws init`), (good = false)) : ok(`${subs.length} package submodules`)
+    const missing = ['packages', 'tooling'].filter((d) => !existsSync(join(ROOT, d)))
+    missing.length ? (bad(`missing ${missing.join(', ')}: is this the org checkout?`), (good = false)) : ok('org packages in place')
     existsSync(join(ROOT, 'node_modules')) ? ok('dependencies installed') : warn('run `bun install`')
     return good
 }
@@ -142,15 +136,13 @@ function init(args: string[]): void {
         // keep going when only soft problems are left; hard ones (tools/login) stop here
         if (!has('git') || !has('gh') || run(['gh', 'auth', 'status']).code !== 0) process.exit(1)
     }
-    // Submodules are cloned over the same transport as this checkout: SSH alias when it was cloned that way.
+    // Products are cloned over the same transport as this checkout: SSH alias when it was cloned that way.
     const origin = git(['remote', 'get-url', 'origin']).out.trim()
     const ssh = origin.match(/^git@([^:]+):/)
     if (ssh) {
         git(['config', '--local', `url.git@${ssh[1]}:${ORG}/.insteadOf`, `https://github.com/${ORG}/`])
         ok(`git: https://github.com/${ORG}/ is fetched via ${ssh[1]} in this checkout`)
     }
-    console.log('\nsubmodules')
-    if (live(['git', 'submodule', 'update', '--init', '--recursive']) !== 0) process.exit(1)
     console.log('\ncatalog')
     const entries = catalog()
     ok(`${entries.length} product(s) listed`)
@@ -241,7 +233,9 @@ function productsUpdate(names: string[]): void {
 }
 
 function status(): void {
-    const repos = JSON.parse(run(['gh', 'repo', 'list', ORG, '--limit', '100', '--json', 'name,visibility,defaultBranchRef,pushedAt']).out || '[]') as {
+    const repos = JSON.parse(
+        run(['gh', 'repo', 'list', ORG, '--limit', '100', '--json', 'name,visibility,defaultBranchRef,pushedAt,isArchived']).out || '[]',
+    ).filter((r: { isArchived: boolean }) => !r.isArchived) as {
         name: string
         visibility: string
         defaultBranchRef: { name: string } | null
@@ -301,7 +295,7 @@ function setSecrets(secrets: Record<string, string>, orgWide = false): void {
         console.log('note: repository secrets of the same name take precedence over org secrets; remove them with `gh secret delete NAME --repo ' + ORG + '/<repo>` if you switch')
         return
     }
-    const repos = run(['gh', 'repo', 'list', ORG, '--limit', '200', '--json', 'name', '--jq', '.[].name']).out.split('\n').filter(Boolean)
+    const repos = run(['gh', 'repo', 'list', ORG, '--limit', '200', '--json', 'name,isArchived', '--jq', '.[] | select(.isArchived | not) | .name']).out.split('\n').filter(Boolean)
     if (repos.length === 0) {
         console.error('no repositories found')
         process.exit(1)
@@ -369,7 +363,7 @@ async function secretsCheck(flags: string[]): Promise<void> {
         try { return (JSON.parse(orgSecrets) as { name: string }[]).map((x) => x.name) } catch { return [] as string[] }
     })()
     if (orgNames.length) console.log(`org-level secrets: ${orgNames.join(', ')}`)
-    const repos = run(['gh', 'repo', 'list', ORG, '--limit', '200', '--json', 'name', '--jq', '.[].name']).out.split('\n').filter(Boolean)
+    const repos = run(['gh', 'repo', 'list', ORG, '--limit', '200', '--json', 'name,isArchived', '--jq', '.[] | select(.isArchived | not) | .name']).out.split('\n').filter(Boolean)
     console.log(`\n${'repository'.padEnd(34)} ${wanted.map((w) => w.padEnd(15)).join(' ')}`)
     for (const repo of repos.sort()) {
         const list = run(['gh', 'secret', 'list', '--repo', `${ORG}/${repo}`, '--json', 'name,updatedAt'])
@@ -399,8 +393,6 @@ function publish(args: string[]): void {
     if (!args.includes('--skip-build') && live(['bun', 'run', 'build']) !== 0) process.exit(1)
     const token = run(['gh', 'auth', 'token']).out.trim()
     const code = live(['bun', 'scripts/publish-packages.ts', ...(execute ? ['--execute'] : [])], { env: { NODE_AUTH_TOKEN: token } })
-    // Record what was released: a tag per published version, in the package's own repository (never moves an existing tag).
-    if (code === 0 && execute) live(['bun', 'scripts/ws-tag.ts', '--push'])
     process.exit(code)
 }
 
@@ -419,15 +411,9 @@ switch (cmd) {
             default: console.error('usage: ws products <list|add|remove|update>'); process.exit(2)
         }
         break
-    case 'packages':
-        if (sub === 'update') process.exit(live(['git', 'submodule', 'update', '--remote', '--merge']))
-        console.error('usage: ws packages update'); process.exit(2)
     case 'link': process.exit(live(['bun', 'scripts/ws-link.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
     case 'impact': process.exit(live(['bun', 'scripts/ws-impact.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
     case 'cache': process.exit(live(['bun', 'scripts/ws-cache.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
-    case 'tag': process.exit(live(['bun', 'scripts/ws-tag.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
-    case 'pr': process.exit(live(['bun', 'scripts/ws-pr.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
-    case 'remotes': process.exit(live(['bun', 'scripts/ws-remotes.ts']))
     case 'status': status(); break
     case 'env':
         console.log('export NODE_AUTH_TOKEN="$(gh auth token)"   # needs the read:packages scope: gh auth refresh -h github.com -s read:packages')

@@ -6,7 +6,7 @@ products for integration. One repo, one lockfile, one CI, one release; publishin
 ```
 packages/<name>/   shared libraries            published as @<org>/<name>
 tooling/<name>/    shared tooling/configs      published as @<org>/<name>
-products/<cat>/<product>/   a product          -> its own repo, mounted here as a submodule for integration
+products/<cat>/<product>/   a product          -> its own repo, cloned here for integration (git-ignored)
 scripts/           org-generic scripts only (boundary check, product runner, publish)
 ```
 
@@ -36,7 +36,7 @@ repo later is a `git subtree split` away, and nothing has to change in its manif
 A product has its own `package.json` (workspace root with **its own catalogs**), `bun.lock`, `bunfig.toml`,
 `turbo.json`, CI, env templates, Docker, scripts. It consumes org packages by version
 (`"@n0safe-labs/ui": "^1.0.0"`). Inside this monorepo it also lists the org as external workspace globs
-(`vendor/**` (nested org packages are fine)) so those versions resolve to the local sources. `vendor/` holds git-ignored COPIES of only the org packages the product needs (the transitive closure of its `@workspace/*` dependencies), synced automatically by `bun run product ...`: Turborepo rejects workspaces outside its root and canonicalizes symlinks, so a real directory inside the product is the only layout Bun and Turborepo both accept. After the split the same paths are git submodules of the org package repos. Standalone, `vendor/` is absent, the globs match nothing and the same ranges resolve from the registry. Edit org packages in the org checkout; the product picks changes up on its next `bun run product` run.
+(`vendor/**` (nested org packages are fine)) so those versions resolve to the local sources. `vendor/` holds git-ignored COPIES of only the org packages the product needs (the transitive closure of its `@workspace/*` dependencies), synced automatically by `bun run product ...`: Turborepo rejects workspaces outside its root and canonicalizes symlinks, so a real directory inside the product is the only layout Bun and Turborepo both accept. Standalone, `vendor/` is absent, the globs match nothing and the same ranges resolve from the registry. Edit org packages in the org checkout; the product picks changes up on its next `bun run product` run.
 Checked out alone, it resolves the same ranges from the registry.
 
 Product-specific tooling (eslint rules, vitest presets, dependency builder, ...) lives in the product
@@ -67,16 +67,10 @@ root script named after the product, which would tie the org to it, so it is not
 
 ## GitHub organisation
 
-The repositories, CI, publishing (GitHub Packages) and the step-by-step setup are in [`docs/ORG-SETUP.md`](docs/ORG-SETUP.md).
-`scripts/org-bootstrap.sh` created the repos from this checkout (dry run by default): the product repositories and
-a `workspace` superproject. That step is historical: the 19 package repositories it also created are archived, and
-their content lives here as plain directories. `scripts/set-org.ts` applies the org name.
-
-## Splitting into repositories (superseded)
-
-`scripts/split-repos.sh` (dry run by default) plans `git subtree split` of every org package and product,
-keeping history. After pushing, replace each directory with a submodule (`git submodule add <url> <dir>`).
-Releases stay here (`bun run publish:dry`, then the release workflow), whatever the layout.
+Five repositories: `workspace` (this one), `.github` (shared CI prefabs), `catalog` (the product listing), and one
+per product. The 19 package repositories from the first split are archived: they are the per-package history record
+and nothing reads them. `scripts/set-org.ts` applies the org name; the step-by-step setup is in
+[`docs/ORG-SETUP.md`](docs/ORG-SETUP.md).
 
 ## Checks and CI
 
@@ -84,13 +78,13 @@ Releases stay here (`bun run publish:dry`, then the release workflow), whatever 
 | --- | --- | --- |
 | `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org | one job, one filtered `turbo run`: `check:boundaries` on the root plus `build`, `type-check`, `test` on the workspaces affected since the base commit, **without** product submodules |
+| `.github/workflows/ci.yml` | org | one job, one filtered `turbo run`: `check:boundaries` on the root plus `build`, `type-check`, `test` on the workspaces affected since the base commit, **without** product checkouts |
 | `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
-| `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
+| `.github/workflows/standalone.yml` | each product | clean checkout (no `vendor/`), `--frozen-lockfile`, `check:self-contained`, type-check |
 
-Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and standalone (submodules), so a product's
-`bun.lock` does not depend on the mode. A stale lockfile or a vendored package that moved past its range fails
-`--frozen-lockfile` in the standalone job, which is the guard.
+Lockfile: a product's `bun.lock` is the same with and without the mirror, because `vendor/` only satisfies ranges that
+already exist in it. A stale lockfile or a mirrored package that moved past its range fails `--frozen-lockfile` in the
+standalone job, which is the guard.
 
 ## CI: two scopes, prefab steps, no shared pipeline
 
@@ -149,19 +143,19 @@ To customise, in order of preference:
 `bun-ci.yml` in `n0safe-labs/.github` remains for a repository that deliberately wants no pipeline of its own.
 It is a convenience, not the intended shape.
 
-## Turning `vendor/` into submodules
+## `vendor/` is a local development mirror
 
 ```bash
-bun run product deployer plan-submodules https://github.com/<org>      # prints the commands, changes nothing
+bun run ws link on deployer     # mirror the org packages deployer needs into its git-ignored vendor/ and install
+bun run ws link status          # LOCAL or PUBLISHED per product
+bun run ws link off deployer    # back to the versions on the registry
 ```
 
-It lists one `git submodule add <base>/<package>.git vendor/<path>` per vendored org package (nested packages
-belong to their parent repo). Remove `vendor/` from the product's `.gitignore` first.
+`vendor/` never leaves a product checkout: a standalone clone has no org, the workspace globs match nothing, and
+the same `^<version>` ranges resolve from the registry. There is nothing to turn into submodules.
 
 ## Known gaps (not done yet)
 
 - Docker images still assume the monorepo as build context (`TODO(split)` markers in the product's Dockerfiles).
-- `ws` still carries the submodule commands from the split era (`ws packages update`, `ws remotes`, `ws link`); the
-  packages are plain directories now, so those need pruning.
 - `@n0safe-labs/ui` styling tokens are still bundled in the package (`design-tokens` extraction pending).
 - `@n0safe-labs/config-eslint` builds a ~179 MB `dist` (bundled TypeScript copies): trim before publishing.
