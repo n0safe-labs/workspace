@@ -1,4 +1,4 @@
-import { c } from './colors'
+import { c } from "./colors";
 
 /**
  * Fatal error path for the CLI.
@@ -7,6 +7,6 @@ import { c } from './colors'
  * exit non-zero; throwing here would only add a stack trace nobody reads.
  */
 export function die(message: string): never {
-    console.error(`${c.red('x')} ${message}`)
-    process.exit(1)
+  console.error(`${c.red("x")} ${message}`);
+  process.exit(1);
 }

@@ -1,4 +1,4 @@
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 /**
  * The builder's own build config — and its build entry point.
@@ -12,9 +12,9 @@ import { build } from '@n0safe-labs/pkg-build/config'
  * readable, mapped output for a dev build.
  */
 export default build({
-    root: 'src',
-    entries: ['main.ts', 'cli.ts', 'variant-child.ts', 'config.ts'],
-    formats: ['esm', 'cjs'],
-    target: 'node',
-    splitting: false,
-})
+  root: "src",
+  entries: ["main.ts", "cli.ts", "variant-child.ts", "config.ts"],
+  formats: ["esm", "cjs"],
+  target: "node",
+  splitting: false,
+});

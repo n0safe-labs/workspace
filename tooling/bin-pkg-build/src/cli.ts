@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
-import 'reflect-metadata'
+import "reflect-metadata";
 
-import { Module, type DynamicModule } from '@nestjs/common'
+import { Module, type DynamicModule } from "@nestjs/common";
 
-import { PkgBuildCommand } from './commands/pkg-build.command'
-import { run } from './cli-runtime'
-import { PkgBuilderService } from './services/pkg-builder.service'
-import { PkgConfigService } from './services/pkg-config.service'
-import type { PkgBuildConfig } from './config'
+import { PkgBuildCommand } from "./commands/pkg-build.command";
+import { run } from "./cli-runtime";
+import { PkgBuilderService } from "./services/pkg-builder.service";
+import { PkgConfigService } from "./services/pkg-config.service";
+import type { PkgBuildConfig } from "./config";
 
 /**
  * The command graph with the package's config **already in hand**.
@@ -24,20 +24,20 @@ import type { PkgBuildConfig } from './config'
  */
 @Module({})
 export class RunBuildModule {
-    static forConfig(config: PkgBuildConfig): DynamicModule {
-        return {
-            module: RunBuildModule,
-            providers: [
-                // Already resolved: this path reached the config by importing it.
-                {
-                    provide: PkgConfigService,
-                    useValue: PkgConfigService.fromAuthored(config),
-                },
-                PkgBuilderService,
-                PkgBuildCommand,
-            ],
-        }
-    }
+  static forConfig(config: PkgBuildConfig): DynamicModule {
+    return {
+      module: RunBuildModule,
+      providers: [
+        // Already resolved: this path reached the config by importing it.
+        {
+          provide: PkgConfigService,
+          useValue: PkgConfigService.fromAuthored(config),
+        },
+        PkgBuilderService,
+        PkgBuildCommand,
+      ],
+    };
+  }
 }
 
 /**
@@ -48,8 +48,8 @@ export class RunBuildModule {
  * here and must not be read a second time.
  */
 export async function runCli(
-    config: PkgBuildConfig,
-    argv: string[]
+  config: PkgBuildConfig,
+  argv: string[],
 ): Promise<never> {
-    return run(RunBuildModule.forConfig(config), argv)
+  return run(RunBuildModule.forConfig(config), argv);
 }

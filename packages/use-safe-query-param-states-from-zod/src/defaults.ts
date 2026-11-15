@@ -7,13 +7,13 @@
  * `getZodObjectShallowDefaults` (top-level only) helper for the common
  * case where the schema is flat.
  */
-import type { z } from 'zod'
+import type { z } from "zod";
 
 import {
-    getZodDefault,
-    getZodKind,
-    unwrapZodSchema,
-} from '@n0safe-labs/use-safe-query-param-states-from-zod/schema'
+  getZodDefault,
+  getZodKind,
+  unwrapZodSchema,
+} from "@n0safe-labs/use-safe-query-param-states-from-zod/schema";
 
 /**
  * Recursively compute defaults for a Zod object schema.
@@ -30,21 +30,21 @@ import {
  * to avoid the runtime lie.
  */
 export function getZodObjectDefaults<T extends z.ZodObject>(
-    schema: T
+  schema: T,
 ): z.infer<T> {
-    const shape = (schema as { shape: z.ZodRawShape }).shape
-    const defaults: Record<string, unknown> = {}
+  const shape = (schema as { shape: z.ZodRawShape }).shape;
+  const defaults: Record<string, unknown> = {};
 
-    for (const [key, fieldSchema] of Object.entries(shape)) {
-        const explicit = getZodDefault(fieldSchema as z.ZodType)
-        if (explicit !== undefined) {
-            defaults[key] = explicit
-            continue
-        }
-        defaults[key] = inferEmptyValue(fieldSchema as z.ZodType)
+  for (const [key, fieldSchema] of Object.entries(shape)) {
+    const explicit = getZodDefault(fieldSchema as z.ZodType);
+    if (explicit !== undefined) {
+      defaults[key] = explicit;
+      continue;
     }
+    defaults[key] = inferEmptyValue(fieldSchema as z.ZodType);
+  }
 
-    return defaults as z.infer<T>
+  return defaults as z.infer<T>;
 }
 
 /**
@@ -53,20 +53,20 @@ export function getZodObjectDefaults<T extends z.ZodObject>(
  * `{}` for them. This is cheaper for very large schemas.
  */
 export function getZodObjectShallowDefaults<T extends z.ZodObject>(
-    schema: T
+  schema: T,
 ): z.infer<T> {
-    const shape = (schema as { shape: z.ZodRawShape }).shape
-    const defaults: Record<string, unknown> = {}
+  const shape = (schema as { shape: z.ZodRawShape }).shape;
+  const defaults: Record<string, unknown> = {};
 
-    for (const [key, fieldSchema] of Object.entries(shape)) {
-        const explicit = getZodDefault(fieldSchema as z.ZodType)
-        defaults[key] =
-            explicit !== undefined
-                ? explicit
-                : getEmptyPrimitive(fieldSchema as z.ZodType)
-    }
+  for (const [key, fieldSchema] of Object.entries(shape)) {
+    const explicit = getZodDefault(fieldSchema as z.ZodType);
+    defaults[key] =
+      explicit !== undefined
+        ? explicit
+        : getEmptyPrimitive(fieldSchema as z.ZodType);
+  }
 
-    return defaults as z.infer<T>
+  return defaults as z.infer<T>;
 }
 
 // ---------------------------------------------------------------------------
@@ -74,76 +74,76 @@ export function getZodObjectShallowDefaults<T extends z.ZodObject>(
 // ---------------------------------------------------------------------------
 
 function inferEmptyValue(schema: z.ZodType): unknown {
-    const base = unwrapZodSchema(schema)
-    const kind = getZodKind(base)
-    switch (kind) {
-        case 'string':
-            return ''
-        case 'number':
-            return 0
-        case 'boolean':
-            return false
-        case 'array':
-            return []
-        case 'object':
-            if ('shape' in (base as object)) {
-                return getZodObjectDefaults(base as z.ZodObject)
-            }
-            return {}
-        case 'enum':
-        case 'nativeenum': {
-            const values = getEnumValues(base)
-            return values[0]
-        }
-        case 'literal': {
-            const literal = getLiteralValue(base)
-            return literal
-        }
-        default:
-            return undefined
+  const base = unwrapZodSchema(schema);
+  const kind = getZodKind(base);
+  switch (kind) {
+    case "string":
+      return "";
+    case "number":
+      return 0;
+    case "boolean":
+      return false;
+    case "array":
+      return [];
+    case "object":
+      if ("shape" in (base as object)) {
+        return getZodObjectDefaults(base as z.ZodObject);
+      }
+      return {};
+    case "enum":
+    case "nativeenum": {
+      const values = getEnumValues(base);
+      return values[0];
     }
+    case "literal": {
+      const literal = getLiteralValue(base);
+      return literal;
+    }
+    default:
+      return undefined;
+  }
 }
 
 function getEmptyPrimitive(schema: z.ZodType): unknown {
-    const base = unwrapZodSchema(schema)
-    const kind = getZodKind(base)
-    switch (kind) {
-        case 'string':
-            return ''
-        case 'number':
-            return 0
-        case 'boolean':
-            return false
-        case 'array':
-            return []
-        case 'object':
-            return {}
-        case 'enum':
-        case 'nativeenum': {
-            const values = getEnumValues(base)
-            return values[0]
-        }
-        case 'literal':
-            return getLiteralValue(base)
-        default:
-            return undefined
+  const base = unwrapZodSchema(schema);
+  const kind = getZodKind(base);
+  switch (kind) {
+    case "string":
+      return "";
+    case "number":
+      return 0;
+    case "boolean":
+      return false;
+    case "array":
+      return [];
+    case "object":
+      return {};
+    case "enum":
+    case "nativeenum": {
+      const values = getEnumValues(base);
+      return values[0];
     }
+    case "literal":
+      return getLiteralValue(base);
+    default:
+      return undefined;
+  }
 }
 
 function getEnumValues(schema: z.ZodType): unknown[] {
-    const def = schema as {
-        options?: readonly unknown[]
-        enum?: readonly unknown[]
-    }
-    if (Array.isArray(def.options)) return Array.from(def.options)
-    if (Array.isArray(def.enum)) return Array.from(def.enum)
-    const values = (schema as { _def?: { values?: unknown } })._def?.values
-    if (values && typeof values === 'object') {
-        return Object.values(values as Record<string, unknown>)
-    }
-    return []
+  const def = schema as {
+    options?: readonly unknown[];
+    enum?: readonly unknown[];
+  };
+  if (Array.isArray(def.options)) return Array.from(def.options);
+  if (Array.isArray(def.enum)) return Array.from(def.enum);
+  const values = (schema as { _def?: { values?: unknown } })._def?.values;
+  if (values && typeof values === "object") {
+    return Object.values(values as Record<string, unknown>);
+  }
+  return [];
 }
 
 function getLiteralValue(schema: z.ZodType): unknown {
-    return (schema as { _def?: { value?: unknown } })._def?.value
+  return (schema as { _def?: { value?: unknown } })._def?.value;
 }

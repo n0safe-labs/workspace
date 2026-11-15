@@ -12,19 +12,19 @@
  *   - `setState` accepts a partial payload or `null` (reset).
  *   - No `any`/`as` casts escape this module.
  */
-import { useQueryStates } from 'nuqs'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryStates } from "nuqs";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getZodObjectDefaults } from '@n0safe-labs/use-safe-query-param-states-from-zod/defaults'
-import { mergeWithDefaults } from '@n0safe-labs/use-safe-query-param-states-from-zod/merge'
-import { createParserForZodField } from '@n0safe-labs/use-safe-query-param-states-from-zod/parsers'
+import { getZodObjectDefaults } from "@n0safe-labs/use-safe-query-param-states-from-zod/defaults";
+import { mergeWithDefaults } from "@n0safe-labs/use-safe-query-param-states-from-zod/merge";
+import { createParserForZodField } from "@n0safe-labs/use-safe-query-param-states-from-zod/parsers";
 import type {
-    UnknownRecord,
-    UseSafeQueryParamStatesOptions,
-} from '@n0safe-labs/use-safe-query-param-states-from-zod/types'
-import { useDebouncedCallback } from '@n0safe-labs/use-safe-query-param-states-from-zod/useDebouncedCallback'
+  UnknownRecord,
+  UseSafeQueryParamStatesOptions,
+} from "@n0safe-labs/use-safe-query-param-states-from-zod/types";
+import { useDebouncedCallback } from "@n0safe-labs/use-safe-query-param-states-from-zod/useDebouncedCallback";
 
-import type { z } from 'zod'
+import type { z } from "zod";
 
 /**
  * Build a `nuqs` parser map from a Zod object schema. The result is
@@ -37,17 +37,17 @@ import type { z } from 'zod'
  * to avoid the runtime lie.
  */
 function buildParserMap<T extends z.ZodObject>(
-    schema: T
+  schema: T,
 ): Record<
-    keyof z.infer<T> & string,
-    ReturnType<typeof createParserForZodField>
+  keyof z.infer<T> & string,
+  ReturnType<typeof createParserForZodField>
 > {
-    const shape = (schema as { shape: z.ZodRawShape }).shape
-    const map: Record<string, ReturnType<typeof createParserForZodField>> = {}
-    for (const [key, fieldSchema] of Object.entries(shape)) {
-        map[key] = createParserForZodField(fieldSchema as z.ZodType)
-    }
-    return map
+  const shape = (schema as { shape: z.ZodRawShape }).shape;
+  const map: Record<string, ReturnType<typeof createParserForZodField>> = {};
+  for (const [key, fieldSchema] of Object.entries(shape)) {
+    map[key] = createParserForZodField(fieldSchema as z.ZodType);
+  }
+  return map;
 }
 
 /**
@@ -56,16 +56,16 @@ function buildParserMap<T extends z.ZodObject>(
  * the public option surface are easy to spot.
  */
 function pickNuqsOptions(
-    options: UseSafeQueryParamStatesOptions | undefined
-): Omit<UseSafeQueryParamStatesOptions, 'delay' | 'resetKeys'> | undefined {
-    if (!options) return undefined
-    const { delay: _delay, resetKeys: _resetKeys, ...nuqsOptions } = options
-    return nuqsOptions
+  options: UseSafeQueryParamStatesOptions | undefined,
+): Omit<UseSafeQueryParamStatesOptions, "delay" | "resetKeys"> | undefined {
+  if (!options) return undefined;
+  const { delay: _delay, resetKeys: _resetKeys, ...nuqsOptions } = options;
+  return nuqsOptions;
 }
 
 export type SetQueryParamState<T extends z.ZodObject> = (
-    value: Partial<z.infer<T>> | null
-) => void
+  value: Partial<z.infer<T>> | null,
+) => void;
 
 /**
  * Reactive, type-safe accessor for a route's URL search state.
@@ -84,88 +84,85 @@ export type SetQueryParamState<T extends z.ZodObject> = (
  * ```
  */
 export function useSafeQueryParamStatesFromZod<T extends z.ZodObject>(
-    schema: T,
-    options?: UseSafeQueryParamStatesOptions
+  schema: T,
+  options?: UseSafeQueryParamStatesOptions,
 ): [z.infer<T>, SetQueryParamState<T>] {
-    const parsers = useMemo(() => buildParserMap(schema), [schema])
-    const nuqsOptions = useMemo(() => pickNuqsOptions(options), [options])
+  const parsers = useMemo(() => buildParserMap(schema), [schema]);
+  const nuqsOptions = useMemo(() => pickNuqsOptions(options), [options]);
 
-    const [rawValues, setRawValues] = useQueryStates(
-        parsers as Parameters<typeof useQueryStates>[0],
-        nuqsOptions
-    )
+  const [rawValues, setRawValues] = useQueryStates(
+    parsers as Parameters<typeof useQueryStates>[0],
+    nuqsOptions,
+  );
 
-    const rawValuesKey = useMemo(() => stableStringify(rawValues), [rawValues])
+  const rawValuesKey = useMemo(() => stableStringify(rawValues), [rawValues]);
 
-    const merged = useMemo(
-        () =>
-            mergeWithDefaults(
-                schema,
-                rawValues as UnknownRecord | null | undefined
-            ),
-        [schema, rawValuesKey]
-    )
+  const merged = useMemo(
+    () =>
+      mergeWithDefaults(schema, rawValues as UnknownRecord | null | undefined),
+    [schema, rawValuesKey],
+  );
 
-    const delay = options?.delay ?? 0
-    const shouldDebounce = delay > 0
-    const defaultsRef = useRef<z.infer<T>>(getZodObjectDefaults(schema))
+  const delay = options?.delay ?? 0;
+  const shouldDebounce = delay > 0;
+  const defaultsRef = useRef<z.infer<T>>(getZodObjectDefaults(schema));
 
-    // Keep defaults in sync with the (possibly changing) schema identity.
-    useEffect(() => {
-        defaultsRef.current = getZodObjectDefaults(schema)
-    }, [schema])
+  // Keep defaults in sync with the (possibly changing) schema identity.
+  useEffect(() => {
+    defaultsRef.current = getZodObjectDefaults(schema);
+  }, [schema]);
 
-    // Local optimistic state used only when debouncing is enabled.
-    const [localState, setLocalState] = useState<z.infer<T>>(merged)
-    const mergedKey = stableStringify(merged)
-    useEffect(() => {
-        if (!shouldDebounce) return
-        setLocalState((prev) =>
-            stableStringify(prev) === mergedKey ? prev : merged
-        )
-    }, [mergedKey, merged, shouldDebounce])
+  // Local optimistic state used only when debouncing is enabled.
+  const [localState, setLocalState] = useState<z.infer<T>>(merged);
+  const mergedKey = stableStringify(merged);
+  useEffect(() => {
+    if (!shouldDebounce) return;
+    setLocalState((prev) =>
+      stableStringify(prev) === mergedKey ? prev : merged,
+    );
+  }, [mergedKey, merged, shouldDebounce]);
 
-    const writeToUrl = useCallback(
-        (value: Partial<z.infer<T>> | null) => {
-            if (value === null) {
-                void setRawValues(null)
-                return
-            }
-            void setRawValues(value)
-        },
-        [setRawValues]
-    )
+  const writeToUrl = useCallback(
+    (value: Partial<z.infer<T>> | null) => {
+      if (value === null) {
+        void setRawValues(null);
+        return;
+      }
+      void setRawValues(value);
+    },
+    [setRawValues],
+  );
 
-    const debouncedWrite = useDebouncedCallback(
-        (value: Partial<z.infer<T>> | null) => {
-            writeToUrl(value)
-        },
-        delay
-    )
+  const debouncedWrite = useDebouncedCallback(
+    (value: Partial<z.infer<T>> | null) => {
+      writeToUrl(value);
+    },
+    delay,
+  );
 
-    const immediateSetter = useCallback<SetQueryParamState<T>>(
-        (value) => {
-            writeToUrl(value)
-        },
-        [writeToUrl]
-    )
+  const immediateSetter = useCallback<SetQueryParamState<T>>(
+    (value) => {
+      writeToUrl(value);
+    },
+    [writeToUrl],
+  );
 
-    const debouncedSetter = useCallback<SetQueryParamState<T>>(
-        (value) => {
-            if (value === null) {
-                setLocalState(defaultsRef.current)
-                debouncedWrite(null)
-                return
-            }
-            setLocalState((prev) => ({ ...prev, ...value }))
-            debouncedWrite(value)
-        },
-        [debouncedWrite]
-    )
+  const debouncedSetter = useCallback<SetQueryParamState<T>>(
+    (value) => {
+      if (value === null) {
+        setLocalState(defaultsRef.current);
+        debouncedWrite(null);
+        return;
+      }
+      setLocalState((prev) => ({ ...prev, ...value }));
+      debouncedWrite(value);
+    },
+    [debouncedWrite],
+  );
 
-    return shouldDebounce
-        ? [localState, debouncedSetter]
-        : [merged, immediateSetter]
+  return shouldDebounce
+    ? [localState, debouncedSetter]
+    : [merged, immediateSetter];
 }
 
 // ---------------------------------------------------------------------------
@@ -178,16 +175,16 @@ export function useSafeQueryParamStatesFromZod<T extends z.ZodObject>(
  * objects produce identical strings regardless of property order.
  */
 function stableStringify(value: unknown): string {
-    if (value === null || typeof value !== 'object') {
-        return JSON.stringify(value)
-    }
-    if (Array.isArray(value)) {
-        return `[${value.map(stableStringify).join(',')}]`
-    }
-    const entries = Object.entries(value as Record<string, unknown>).sort(
-        ([a], [b]) => a.localeCompare(b)
-    )
-    return `{${entries
-        .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
-        .join(',')}}`
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(",")}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>).sort(
+    ([a], [b]) => a.localeCompare(b),
+  );
+  return `{${entries
+    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
+    .join(",")}}`;
 }

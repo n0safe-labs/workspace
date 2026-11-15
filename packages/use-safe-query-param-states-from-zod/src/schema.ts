@@ -3,25 +3,25 @@
  * Zod schema. All helpers are typed so that consumers do not need to
  * sprinkle `any` casts around the implementation.
  */
-import type { z } from 'zod'
+import type { z } from "zod";
 
-import { isRecord } from '@n0safe-labs/type-guards'
+import { isRecord } from "@n0safe-labs/type-guards";
 
 /** Possible Zod type discriminants we care about. */
 type ZodKind =
-    | 'string'
-    | 'number'
-    | 'boolean'
-    | 'enum'
-    | 'literal'
-    | 'array'
-    | 'object'
-    | 'default'
-    | 'optional'
-    | 'effects'
-    | 'union'
-    | 'nativeenum'
-    | 'unknown'
+  | "string"
+  | "number"
+  | "boolean"
+  | "enum"
+  | "literal"
+  | "array"
+  | "object"
+  | "default"
+  | "optional"
+  | "effects"
+  | "union"
+  | "nativeenum"
+  | "unknown";
 
 /**
  * Extract a `def`-like object from a Zod schema.
@@ -36,15 +36,15 @@ type ZodKind =
  * index it with string keys.
  */
 function getSchemaDef(schema: z.ZodType): Record<string, unknown> {
-    const def = (schema as { def?: unknown }).def
-    if (def && typeof def === 'object') {
-        return isRecord(def) ? def : {}
-    }
-    const legacy = (schema as { _def?: unknown })._def
-    if (legacy && typeof legacy === 'object') {
-        return isRecord(legacy) ? legacy : {}
-    }
-    return {}
+  const def = (schema as { def?: unknown }).def;
+  if (def && typeof def === "object") {
+    return isRecord(def) ? def : {};
+  }
+  const legacy = (schema as { _def?: unknown })._def;
+  if (legacy && typeof legacy === "object") {
+    return isRecord(legacy) ? legacy : {};
+  }
+  return {};
 }
 
 /**
@@ -56,37 +56,37 @@ function getSchemaDef(schema: z.ZodType): Record<string, unknown> {
  * handles by defaulting to a string parser.
  */
 export function getZodKind(schema: z.ZodType): ZodKind {
-    const def = getSchemaDef(schema)
-    const directType = def.type
-    if (typeof directType === 'string') {
-        return mapTypeString(directType)
-    }
-    const legacyType = def.typeName
-    if (typeof legacyType === 'string') {
-        return mapTypeString(legacyType.replace(/^Zod/, '').toLowerCase())
-    }
-    return 'unknown'
+  const def = getSchemaDef(schema);
+  const directType = def.type;
+  if (typeof directType === "string") {
+    return mapTypeString(directType);
+  }
+  const legacyType = def.typeName;
+  if (typeof legacyType === "string") {
+    return mapTypeString(legacyType.replace(/^Zod/, "").toLowerCase());
+  }
+  return "unknown";
 }
 
 function mapTypeString(value: string): ZodKind {
-    const normalized = value.toLowerCase().replace(/^zod/, '')
-    if (
-        normalized === 'string' ||
-        normalized === 'number' ||
-        normalized === 'boolean' ||
-        normalized === 'enum' ||
-        normalized === 'literal' ||
-        normalized === 'array' ||
-        normalized === 'object' ||
-        normalized === 'default' ||
-        normalized === 'optional' ||
-        normalized === 'effects' ||
-        normalized === 'union' ||
-        normalized === 'nativeenum'
-    ) {
-        return normalized
-    }
-    return 'unknown'
+  const normalized = value.toLowerCase().replace(/^zod/, "");
+  if (
+    normalized === "string" ||
+    normalized === "number" ||
+    normalized === "boolean" ||
+    normalized === "enum" ||
+    normalized === "literal" ||
+    normalized === "array" ||
+    normalized === "object" ||
+    normalized === "default" ||
+    normalized === "optional" ||
+    normalized === "effects" ||
+    normalized === "union" ||
+    normalized === "nativeenum"
+  ) {
+    return normalized;
+  }
+  return "unknown";
 }
 
 /**
@@ -97,16 +97,16 @@ function mapTypeString(value: string): ZodKind {
  * building block of every other helper in this module.
  */
 export function unwrapZodSchema(schema: z.ZodType): z.ZodType {
-    let current = schema
-    for (let depth = 0; depth < 10; depth += 1) {
-        const def = getSchemaDef(current)
-        const inner = def.innerType
-        if (!inner || typeof inner !== 'object') {
-            return current
-        }
-        current = inner as z.ZodType
+  let current = schema;
+  for (let depth = 0; depth < 10; depth += 1) {
+    const def = getSchemaDef(current);
+    const inner = def.innerType;
+    if (!inner || typeof inner !== "object") {
+      return current;
     }
-    return current
+    current = inner as z.ZodType;
+  }
+  return current;
 }
 
 /**
@@ -117,16 +117,16 @@ export function unwrapZodSchema(schema: z.ZodType): z.ZodType {
  * can be a static value).
  */
 export function getZodDefault(schema: z.ZodType): unknown {
-    const def = getSchemaDef(schema)
-    const kind = getZodKind(schema)
-    if (kind !== 'default' && def.type !== 'default') {
-        return undefined
-    }
-    const value = def.defaultValue
-    if (typeof value === 'function') {
-        return (value as () => unknown)()
-    }
-    return value
+  const def = getSchemaDef(schema);
+  const kind = getZodKind(schema);
+  if (kind !== "default" && def.type !== "default") {
+    return undefined;
+  }
+  const value = def.defaultValue;
+  if (typeof value === "function") {
+    return (value as () => unknown)();
+  }
+  return value;
 }
 
 /**
@@ -136,17 +136,17 @@ export function getZodDefault(schema: z.ZodType): unknown {
  * `isInt` for older Zod versions.
  */
 export function isZodInteger(schema: z.ZodType): boolean {
-    const def = getSchemaDef(schema)
-    const checks = def.checks
-    if (Array.isArray(checks)) {
-        return checks.some((check) => {
-            if (!check || typeof check !== 'object') return false
-            const record = isRecord(check) ? check : {}
-            if (record.kind === 'int' || record.kind === 'integer') {
-                return true
-            }
-            return record.isInt === true
-        })
-    }
-    return false
+  const def = getSchemaDef(schema);
+  const checks = def.checks;
+  if (Array.isArray(checks)) {
+    return checks.some((check) => {
+      if (!check || typeof check !== "object") return false;
+      const record = isRecord(check) ? check : {};
+      if (record.kind === "int" || record.kind === "integer") {
+        return true;
+      }
+      return record.isInt === true;
+    });
+  }
+  return false;
 }

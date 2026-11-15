@@ -27,13 +27,13 @@ the caller knows its units (`onLoad` hits, linted files, emitted declarations).
 ## Usage
 
 ```ts
-import { createProgressLine } from '@n0safe-labs/bin-progress'
+import { createProgressLine } from "@n0safe-labs/bin-progress";
 
-const line = createProgressLine({ label: '@n0safe-labs/ui', unit: 'files' })
-line.start(96)
-line.add(1, 'table.tsx') // ticks and repaints
-line.log('warn: something') // permanent line above the bar
-line.finish('ok @n0safe-labs/ui 96 files -> dist')
+const line = createProgressLine({ label: "@n0safe-labs/ui", unit: "files" });
+line.start(96);
+line.add(1, "table.tsx"); // ticks and repaints
+line.log("warn: something"); // permanent line above the bar
+line.finish("ok @n0safe-labs/ui 96 files -> dist");
 ```
 
 `enabled: false` suppresses everything, including the final summary — for a child

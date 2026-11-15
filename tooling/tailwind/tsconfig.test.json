@@ -1,10 +1,10 @@
 {
-    "extends": "@n0safe-labs/config-typescript/config/test.json",
-    "compilerOptions": {
-        "baseUrl": ".",
-        "paths": {
-            "@": ["./src"]
-        }
-    },
-    "include": ["__tests__/**/*"]
+  "extends": "@n0safe-labs/config-typescript/config/test.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@": ["./src"]
+    }
+  },
+  "include": ["__tests__/**/*"]
 }

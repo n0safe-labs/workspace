@@ -1,4 +1,4 @@
-import { build } from '@n0safe-labs/pkg-build/config'
+import { build } from "@n0safe-labs/pkg-build/config";
 
 /**
  * Build configuration for `@n0safe-labs/config-eslint-plugins-progress`.
@@ -10,10 +10,10 @@ import { build } from '@n0safe-labs/pkg-build/config'
  * in would duplicate the renderer the builder already ships.
  */
 export default build({
-    root: 'src',
-    entries: ['index.ts'],
-    formats: ['esm'],
-    flat: true,
-    target: 'node',
-    splitting: false,
-})
+  root: "src",
+  entries: ["index.ts"],
+  formats: ["esm"],
+  flat: true,
+  target: "node",
+  splitting: false,
+});

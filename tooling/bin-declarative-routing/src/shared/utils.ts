@@ -9,7 +9,9 @@ import boxen from 'boxen'
 import { packageRoot } from './package-root'
 
 export function getPackageInfo() {
-    return fs.readJSONSync(path.join(packageRoot(), 'package.json')) as PackageJson
+    return fs.readJSONSync(
+        path.join(packageRoot(), 'package.json')
+    ) as PackageJson
 }
 
 export function addPackageJSONScripts(scripts: Record<string, string>) {

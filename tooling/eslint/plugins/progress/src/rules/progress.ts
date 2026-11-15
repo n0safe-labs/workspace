@@ -1,5 +1,8 @@
-import { createProgressLine, type ProgressLine } from '@n0safe-labs/bin-progress'
-import type { Rule } from 'eslint'
+import {
+  createProgressLine,
+  type ProgressLine,
+} from "@n0safe-labs/bin-progress";
+import type { Rule } from "eslint";
 
 /**
  * `file-progress` as a typed ESLint rule, rendered by `@n0safe-labs/bin-progress`.
@@ -38,11 +41,11 @@ import type { Rule } from 'eslint'
  * own stderr. Both hazards were unobservable, so the machinery is gone.
  */
 
-const SOURCE_EXTENSIONS = '{ts,tsx,js,jsx,mjs,cjs,mts,cts}'
+const SOURCE_EXTENSIONS = "{ts,tsx,js,jsx,mjs,cjs,mts,cts}";
 
 /** Directories no workspace lints. Mirrors `bunfig.toml`'s `ignorePatterns`. */
 const IGNORED_DIRS =
-    /(^|\/)(node_modules|dist|\.next|\.source|coverage|build)\//
+  /(^|\/)(node_modules|dist|\.next|\.source|coverage|build)\//;
 
 /**
  * Files `bun lint` never reports as linted: it drops configs and setups from its
@@ -50,7 +53,7 @@ const IGNORED_DIRS =
  * from a mean 1.28x of the real count to a mean 1.03x.
  */
 const NOT_LINTED =
-    /(^|\/)(eslint\.config|[^/]*\.config|[^/]*\.setup)\.[cm]?[jt]s$/
+  /(^|\/)(eslint\.config|[^/]*\.config|[^/]*\.setup)\.[cm]?[jt]s$/;
 
 /**
  * Auto-disable when eslint runs with `--debug`: debug output and a repainting
@@ -60,39 +63,39 @@ const NOT_LINTED =
  * inherit CLI flags, so the flag is detected here. The shared package already
  * opts out on `process.env.DEBUG`, this covers ESLint's own flag.
  */
-if (process.argv.includes('--debug')) {
-    process.env.ESLINT_FILE_PROGRESS_DEBUG = '1'
+if (process.argv.includes("--debug")) {
+  process.env.ESLINT_FILE_PROGRESS_DEBUG = "1";
 }
 
 const isDebugEnabled = (): boolean =>
-    process.env.ESLINT_FILE_PROGRESS_DEBUG === '1' ||
-    process.argv.includes('--debug') ||
-    Boolean(process.env.DEBUG)
+  process.env.ESLINT_FILE_PROGRESS_DEBUG === "1" ||
+  process.argv.includes("--debug") ||
+  Boolean(process.env.DEBUG);
 
 interface ProgressSettings {
-    hide: boolean
+  hide: boolean;
 }
 
 const defaultSettings: ProgressSettings = {
-    hide: false,
-}
+  hide: false,
+};
 
 /** The sliver of Bun's glob API this rule uses, so the build needs no `@types/bun`. */
 type BunGlobHost = {
-    readonly Glob: new (pattern: string) => {
-        scanSync(options: {
-            cwd: string
-            dot: boolean
-            onlyFiles: boolean
-        }): Iterable<string>
-    }
-}
+  readonly Glob: new (pattern: string) => {
+    scanSync(options: {
+      cwd: string;
+      dot: boolean;
+      onlyFiles: boolean;
+    }): Iterable<string>;
+  };
+};
 
-let line: ProgressLine | undefined
-let started = false
-let totalScanned = false
-let total = 0
-let done = 0
+let line: ProgressLine | undefined;
+let started = false;
+let totalScanned = false;
+let total = 0;
+let done = 0;
 
 /**
  * Count the files this workspace will lint, once per process.
@@ -107,69 +110,69 @@ let done = 0
  * total on overshoot, so the bar can still reach 100% when the estimate is low.
  */
 const estimateTotal = (cwd: string): void => {
-    if (totalScanned) return
-    totalScanned = true
+  if (totalScanned) return;
+  totalScanned = true;
 
-    // The glob comes from Bun's runtime, which is not a compile-time dependency here: the plugin runs in editors that
-    // have no `Bun` global. Reading it off `globalThis` keeps the runtime guard the `typeof Bun === 'undefined'` check
-    // used to provide — and keeps `@types/bun` out of the build.
-    const bun = (globalThis as { Bun?: BunGlobHost }).Bun
-    if (bun === undefined) return
+  // The glob comes from Bun's runtime, which is not a compile-time dependency here: the plugin runs in editors that
+  // have no `Bun` global. Reading it off `globalThis` keeps the runtime guard the `typeof Bun === 'undefined'` check
+  // used to provide — and keeps `@types/bun` out of the build.
+  const bun = (globalThis as { Bun?: BunGlobHost }).Bun;
+  if (bun === undefined) return;
 
-    const seen = new Set<string>()
-    try {
-        for (const file of new bun.Glob(`**/*.${SOURCE_EXTENSIONS}`).scanSync({
-            cwd,
-            dot: false,
-            onlyFiles: true,
-        })) {
-            if (IGNORED_DIRS.test(`${file}/`)) continue
-            if (NOT_LINTED.test(file)) continue
-            seen.add(file)
-        }
-    } catch {
-        // Unreadable cwd: fall back to showing only the completed count.
-        return
+  const seen = new Set<string>();
+  try {
+    for (const file of new bun.Glob(`**/*.${SOURCE_EXTENSIONS}`).scanSync({
+      cwd,
+      dot: false,
+      onlyFiles: true,
+    })) {
+      if (IGNORED_DIRS.test(`${file}/`)) continue;
+      if (NOT_LINTED.test(file)) continue;
+      seen.add(file);
     }
-    total = seen.size
-}
+  } catch {
+    // Unreadable cwd: fall back to showing only the completed count.
+    return;
+  }
+  total = seen.size;
+};
 
-const create: Rule.RuleModule['create'] = (context) => {
-    const settings: ProgressSettings = {
-        ...defaultSettings,
-        ...(context.settings.progress as Partial<ProgressSettings> | undefined),
-    }
+const create: Rule.RuleModule["create"] = (context) => {
+  const settings: ProgressSettings = {
+    ...defaultSettings,
+    ...(context.settings.progress as Partial<ProgressSettings> | undefined),
+  };
 
-    if (settings.hide || isDebugEnabled()) return {}
+  if (settings.hide || isDebugEnabled()) return {};
 
-    estimateTotal(context.cwd)
+  estimateTotal(context.cwd);
 
-    // One line per process: ESLint reuses the module across every file, and a line
-    // per file would start a new bar each time.
-    line ??= createProgressLine({ label: 'Linting', unit: 'files' })
-    if (!started) {
-        // The total is known from the first `create()`; later files only add.
-        line.start(total)
-        started = true
-    }
+  // One line per process: ESLint reuses the module across every file, and a line
+  // per file would start a new bar each time.
+  line ??= createProgressLine({ label: "Linting", unit: "files" });
+  if (!started) {
+    // The total is known from the first `create()`; later files only add.
+    line.start(total);
+    started = true;
+  }
 
-    done += 1
-    // The scan is an estimate; the shared line widens its total on overshoot
-    // instead of pinning the bar at 100% while files keep arriving.
-    if (done > total) total = done
-    line.add(1)
+  done += 1;
+  // The scan is an estimate; the shared line widens its total on overshoot
+  // instead of pinning the bar at 100% while files keep arriving.
+  if (done > total) total = done;
+  line.add(1);
 
-    return {}
-}
+  return {};
+};
 
 /** The rule itself, in the shape ESLint expects. */
 export const progressRule: Rule.RuleModule = {
-    meta: {
-        type: 'suggestion',
-        messages: {},
-        schema: [],
-    },
-    create,
-}
+  meta: {
+    type: "suggestion",
+    messages: {},
+    schema: [],
+  },
+  create,
+};
 
-export default progressRule
+export default progressRule;

@@ -36,39 +36,39 @@
  *
  * The exit code and stdio are passed through unchanged.
  */
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const packageDir = dirname(dirname(fileURLToPath(import.meta.url)))
-const builtCli = join(packageDir, 'dist/cjs/main.js')
-const sourceCli = join(packageDir, 'src/main.ts')
-const tsconfig = join(packageDir, 'tsconfig.json')
+const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const builtCli = join(packageDir, "dist/cjs/main.js");
+const sourceCli = join(packageDir, "src/main.ts");
+const tsconfig = join(packageDir, "tsconfig.json");
 
-const args = process.argv.slice(2)
+const args = process.argv.slice(2);
 
 // Tell the CLI where the package really is. The CLI is a BUNDLE, and Bun's bundler turns `__dirname` and
 // `import.meta.*` into constants holding the BUILD machine's path; an environment variable is read at run time, so
 // it is the one thing that stays right after the package is installed somewhere else.
-process.env.PKG_BUILD_HOME = packageDir
+process.env.PKG_BUILD_HOME = packageDir;
 
 if (existsSync(builtCli)) {
-    // `main` exits the process itself; awaiting it just keeps this frame alive.
-    const { main } = await import(builtCli)
-    await main(args)
+  // `main` exits the process itself; awaiting it just keeps this frame alive.
+  const { main } = await import(builtCli);
+  await main(args);
 } else if (existsSync(sourceCli)) {
-    // The source path needs `--tsconfig-override`, which is a bun flag applied
-    // at process start rather than an argument to `main`, so it cannot be
-    // supplied to an in-process import. Re-run once with the flag, and the child
-    // is then free to take the built path above.
-    const child = Bun.spawn(
-        ['bun', '--bun', '--tsconfig-override', tsconfig, sourceCli, ...args],
-        { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }
-    )
-    process.exit(await child.exited)
+  // The source path needs `--tsconfig-override`, which is a bun flag applied
+  // at process start rather than an argument to `main`, so it cannot be
+  // supplied to an in-process import. Re-run once with the flag, and the child
+  // is then free to take the built path above.
+  const child = Bun.spawn(
+    ["bun", "--bun", "--tsconfig-override", tsconfig, sourceCli, ...args],
+    { stdin: "inherit", stdout: "inherit", stderr: "inherit" },
+  );
+  process.exit(await child.exited);
 } else {
-    console.error(
-        `pkg-build: neither ${builtCli} nor ${sourceCli} exists — the package is incomplete.`
-    )
-    process.exit(1)
+  console.error(
+    `pkg-build: neither ${builtCli} nor ${sourceCli} exists — the package is incomplete.`,
+  );
+  process.exit(1);
 }

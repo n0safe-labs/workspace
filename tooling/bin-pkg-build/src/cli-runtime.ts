@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-import 'reflect-metadata'
+import "reflect-metadata";
 
-import { CommandFactory } from 'nest-commander'
+import { CommandFactory } from "nest-commander";
 
-import { c } from './utils/colors'
+import { c } from "./utils/colors";
 
 /**
  * The options `CommandFactory.run` accepts, as it declares them.
@@ -12,7 +12,7 @@ import { c } from './utils/colors'
  * export `CommandFactoryRunOptions` from its index, and re-declaring the shape
  * here would drift the moment the factory's signature changes.
  */
-type CliOptions = Parameters<typeof CommandFactory.run>[1]
+type CliOptions = Parameters<typeof CommandFactory.run>[1];
 
 /**
  * The CLI option set, shared by both ways of running it.
@@ -21,18 +21,18 @@ type CliOptions = Parameters<typeof CommandFactory.run>[1]
  * raw compiler output) is the UX; Nest's logger would only prefix it.
  */
 export function cliOptions() {
-    return {
-        cliName: 'pkg-build',
-        logger: false,
-        errorHandler: (error: Error) => {
-            // commander signals `--help`/`--version` by throwing; that is success.
-            if ('code' in error && error.code === 'commander.helpDisplayed') {
-                process.exit(0)
-            }
-            console.error(`${c.red('x')} ${error.message}`)
-            process.exit(1)
-        },
-    } satisfies CliOptions
+  return {
+    cliName: "pkg-build",
+    logger: false,
+    errorHandler: (error: Error) => {
+      // commander signals `--help`/`--version` by throwing; that is success.
+      if ("code" in error && error.code === "commander.helpDisplayed") {
+        process.exit(0);
+      }
+      console.error(`${c.red("x")} ${error.message}`);
+      process.exit(1);
+    },
+  } satisfies CliOptions;
 }
 
 /**
@@ -49,10 +49,10 @@ export function cliOptions() {
  * already in hand, and neither should have to depend on the other to do it.
  */
 export async function run(
-    module: Parameters<typeof CommandFactory.run>[0],
-    argv: string[]
+  module: Parameters<typeof CommandFactory.run>[0],
+  argv: string[],
 ): Promise<never> {
-    process.argv = [...process.argv.slice(0, 2), ...argv]
-    await CommandFactory.run(module, cliOptions())
-    process.exit(0)
+  process.argv = [...process.argv.slice(0, 2), ...argv];
+  await CommandFactory.run(module, cliOptions());
+  process.exit(0);
 }

@@ -1,6 +1,6 @@
 /// <reference types="vitest" />
-import { ViteUserConfigExport } from 'vitest/config'
-import { createBaseConfig } from './base.js'
+import { ViteUserConfigExport } from "vitest/config";
+import { createBaseConfig } from "./base.js";
 
 /**
  * Node.js-specific Vitest configuration
@@ -14,20 +14,20 @@ import { createBaseConfig } from './base.js'
  * `createBaseConfig` applies it after merging, and no consumer sets `maxWorkers`.
  */
 export const createNodeConfig = (
-    overrides: ViteUserConfigExport = {}
+  overrides: ViteUserConfigExport = {},
 ): ViteUserConfigExport => {
-    const baseConfig = createBaseConfig({
-        test: {
-            environment: 'node',
-            setupFiles: ['./vitest.setup.node.js'],
-            globals: true,
-        },
-        ...overrides,
-    })
+  const baseConfig = createBaseConfig({
+    test: {
+      environment: "node",
+      setupFiles: ["./vitest.setup.node.js"],
+      globals: true,
+    },
+    ...overrides,
+  });
 
-    return baseConfig
-}
+  return baseConfig;
+};
 
-export const defaultConfig = createNodeConfig()
+export const defaultConfig = createNodeConfig();
 
-export default defaultConfig
+export default defaultConfig;
