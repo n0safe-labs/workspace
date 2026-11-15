@@ -1,0 +1,29 @@
+# CI for the @n0safe-labs/pkg-build package repository. It builds and type-checks against the org packages published to
+# GitHub Packages (a package repo is not a workspace). It never publishes.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: n0safe-labs/.github/.github/workflows/bun-ci.yml@main
+    with:
+      # no lockfile in a package repo until one is committed
+      frozen-lockfile: false
+      if-present: true
+      scripts: |
+        build
+        type-check
+        test
+    secrets: inherit

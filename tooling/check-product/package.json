@@ -1,0 +1,29 @@
+{
+    "name": "@n0safe-labs/check-product",
+    "version": "0.1.0",
+    "description": "Checks that a product repository is self-contained: it may need the org, but must not reach outside its own root.",
+    "type": "module",
+    "bin": {
+        "check-product": "./src/cli.ts"
+    },
+    "files": [
+        "src"
+    ],
+    "license": "MIT",
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com",
+        "access": "restricted"
+    },
+    "scripts": {
+        "type-check": "bun check --no-script"
+    },
+    "devDependencies": {
+        "@types/bun": "^1.4.3",
+        "@n0safe-labs/config-typescript": "^0.1.0",
+        "typescript": "^7.0.2"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/n0safe-labs/check-product.git"
+    }
+}

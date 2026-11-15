@@ -1,0 +1,79 @@
+# CI for the org: one job, one Turbo graph. Turbo already knows the workspace graph, the task
+# dependencies and what changed since the base commit, so the pipeline is expressed as one filtered
+# `turbo run` instead of a job per command.
+#
+# Repetitive steps come from n0safe-labs/.github/actions (see the org README): checkout, install, caches.
+#
+# Scope:
+#   - `--filter="...[<base>]"` = every workspace changed since the base commit (PR base, `HEAD~1` on a
+#     push) plus the workspaces that depend on them. A change in `packages/ui` reaches `ui` and its
+#     dependents, not the whole repo.
+#   - `--filter="//"` = the root package, for `check:boundaries`: it reads the whole tree, it is not a
+#     per-workspace task, and it must run even when no workspace changed (declared as `//#check:boundaries`
+#     in turbo.json so Turbo runs it on the root instead of recursing into the root `build` script).
+#   - what a task does for a workspace is that workspace's own package.json script; defining the script is
+#     opting in, and a workspace without it is skipped.
+#
+# Products are separate repositories with their own pipelines. Nothing here assumes anything about one.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # What turbo diffs against: the PR base, or the previous commit once merged.
+  TURBO_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+  TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo-cache
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # One prefab per step, from the org catalog: fetch-base, setup-bun, cache-restore, save-cache.
+      - uses: n0safe-labs/.github/actions/fetch-base@main
+      - uses: n0safe-labs/.github/actions/setup-bun@main
+      - uses: n0safe-labs/.github/actions/cache-restore@main
+        with:
+          paths: .turbo-cache
+          prefix: turbo
+      - name: Turbo
+        run: bunx turbo run check:boundaries build type-check test --filter="//" --filter="...[${TURBO_BASE}]"
+      - if: always()
+        uses: n0safe-labs/.github/actions/save-cache@main
+        with:
+          paths: .turbo-cache
+          prefix: turbo
+
+  # ---------------------------------------------------------------------------------------------------
+  # Something that cannot be a Turbo task (a browser, a service, Docker, a non-Bun toolchain) gets its own
+  # job here or its own workflow file; the prefab is all the boilerplate there is.
+  #
+  #   ui-visual:
+  #     runs-on: ubuntu-latest
+  #     steps:
+  #       - uses: actions/checkout@v4
+  #         with: { fetch-depth: 0 }
+  #       - uses: n0safe-labs/.github/actions/setup-env@main
+  #       - run: bunx turbo run test --filter=@n0safe-labs/ui
+  #       - if: always()
+  #         uses: n0safe-labs/.github/actions/save-cache@main
+  #
+  # lint and format:check are Turbo tasks already, left out of the run above until the pre-existing
+  # failures are fixed: @n0safe-labs/ui reports 72 errors / 25 warnings, @n0safe-labs/logger fails too, and
+  # type-guards/logger drift from the prettier config. Add them to the task list once clean.
+  # ---------------------------------------------------------------------------------------------------

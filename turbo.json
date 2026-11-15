@@ -2,6 +2,9 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "tasks": {
+    "//#check:boundaries": {
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
@@ -23,7 +26,7 @@
     "format": { "dependsOn": ["@n0safe-labs/config-prettier#build"] },
     "format:check": { "dependsOn": ["@n0safe-labs/config-prettier#build"] },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["build", "^build"],
       "inputs": ["src/**", "test/**", "**/*.test.*", "**/*.spec.*", "*.config.*", "vitest.config.*", "vitest.setup.*"]
     },
     "clean": { "cache": false }

@@ -1,0 +1,7 @@
+{
+    "extends": "@n0safe-labs/config-typescript/config/base.json",
+    "compilerOptions": {
+        "types": ["bun"]
+    },
+    "include": ["src/**/*.ts"]
+}

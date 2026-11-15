@@ -7,10 +7,9 @@ personal repository (`origin`) is never touched.
 
 | Repository | Content | CI |
 | --- | --- | --- |
-| `<org>/.github` | org profile, reusable `bun-ci` workflow | -- |
-| `<org>/<package>` (18 of them) | ONE org package each (`ui`, `logger`, `config-eslint`, ...), published as `@<org>/<package>` | `ci.yml` (build, type-check, test), `release.yml` (manual publish, dry-run by default) |
+| `<org>/.github` | org profile, reusable `bun-ci` workflow, and the shared step prefabs (`actions/setup-env`, `actions/save-cache`) | -- |
 | `<org>/catalog` | the product listing: one `products/<name>.json` per product (repo, branch, category) | `validate.yml` |
-| `<org>/workspace` | dev superproject: org scripts/docs and every package repo as a git submodule (`packages/*`, `tooling/*`) | none |
+| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (one filtered `turbo run`: boundaries + build + type-check + test on affected packages), `release.yml` (manual publish, dry-run by default) |
 | `<org>/deployer` | the Deployer product **with the full history of the original repository** | `ci.yml` via `bun-ci` (self-containment check, type-check, build). **No deploy.** The old deploy workflow is parked in `.github/workflows-disabled/`. |
 | `<org>/agent-platform` | the agent-platform product | `ci.yml` via `bun-ci` |
 
@@ -123,10 +122,9 @@ bun run ws products add deployer --local      # same, but with this workspace's 
 
 ### How the checkout is linked to GitHub (`ws remotes`)
 
-A workspace checkout has three kinds of links, and none of them should point at an account's old single repository:
+A workspace checkout has two kinds of links, and none of them should point at an account's old single repository:
 
-- the **root** is a clone of `<org>/workspace`;
-- each **package** (`packages/*`, `tooling/*`) is a git submodule linked to its OWN repository;
+- the **root** is a clone of `<org>/workspace`, and it holds the org packages and tooling directly;
 - each **product** (`products/<category>/<name>`) is a clone of its OWN repository.
 
 ```bash
@@ -178,7 +176,48 @@ bun run ws pr status                             # state, checks, review of the 
 The PRs share a branch name; each body gets a `ws-linked` block listing its siblings. Nothing is merged for you: merge the
 package PRs, run `ws impact` and release, bump the products, then merge the product PRs.
 
-Edit org packages inside their submodules (`packages/*`, `tooling/*`: commit and push in each package repo) and products in their own clones.
+Edit org packages directly in this repo (`packages/*`, `tooling/*`, one commit, one CI run) and products in their own clones.
+
+## Product pipelines
+
+Every product owns `.github/workflows/` in its own repository, because every product is different: a different
+stack, a different runtime, different services, a different deploy.
+
+The org provides one prefab per stack (Bun, Node with npm/pnpm/yarn, Rust) and one prefab per repetitive step
+(`fetch-base`, `cache-restore`, `save-cache`, `changed-paths`). Pick the pieces that match, write the rest:
+
+```yaml
+# Bun product, with the org's own package registry
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: n0safe-labs/.github/actions/setup-bun@main
+        with: { node-auth-token: '${{ secrets.PACKAGES_TOKEN }}' }
+      - run: bun run check:self-contained
+      - run: bun run type-check
+```
+
+```yaml
+# Node product with pnpm, only when its own directory changed
+      - uses: n0safe-labs/.github/actions/fetch-base@main
+      - uses: n0safe-labs/.github/actions/changed-paths@main
+        id: changed
+        with: { paths: apps/web/** }
+      - uses: n0safe-labs/.github/actions/setup-node@main
+        if: steps.changed.outputs.matched == 'true'
+        with: { package-manager: pnpm, working-directory: apps/web }
+```
+
+A product that is Python, Docker-only, browser-driven or anything else writes its own steps and ignores the
+catalog. Nothing in the org assumes a toolchain. That file belongs to the product: add, remove and reorder
+freely.
+
+The reusable workflows (`bun-ci`, `node-ci`, `rust-ci` in `n0safe-labs/.github`) are the zero-config version
+of the same thing, for a repository that deliberately wants no pipeline of its own. They own the whole job, so
+they cannot grow a step — a product that needs one drops to the actions above.
 
 ## CI caching
 
