@@ -92,21 +92,31 @@ Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and stan
 `bun.lock` does not depend on the mode. A stale lockfile or a vendored package that moved past its range fails
 `--frozen-lockfile` in the standalone job, which is the guard.
 
-## CI: three scopes, prefab steps, no shared pipeline
+## CI: two scopes, prefab steps, no shared pipeline
 
 Products are not the same everywhere. A reusable *workflow* is all-or-nothing: it owns the whole job, so one
 product that needs an extra step forces a change on every caller. That is how the 19 package repos ended up
 with 38 byte-identical files that could not diverge.
 
 So nothing shares a whole pipeline. Only the repetitive **steps** are shared, as composite actions in
-[`n0safe-labs/.github/actions`](https://github.com/n0safe-labs/.github):
+[`n0safe-labs/.github/actions`](https://github.com/n0safe-labs/.github), one per piece of work and one per
+stack:
 
 | Action | What it does |
 | --- | --- |
-| `setup-env` | fetches the base branch, installs Bun, caches and installs from the lockfile, restores the Turborepo cache. Inputs: `working-directory`, `bun-version`, `frozen-lockfile`, `base-ref`, `turbo-cache`, `node-auth-token` |
-| `save-cache` | writes the Turborepo cache; last step of a job with `if: always()` |
+| `fetch-base` | fetches `origin/<base>` for diffs and `turbo --filter ...[origin/<base>]` |
+| `setup-bun` | installs Bun, caches it, installs from `bun.lock` |
+| `setup-node` | installs Node, enables npm/pnpm/yarn, caches the store, installs from the lockfile |
+| `setup-rust` | installs the toolchain, components and targets, caches the cargo registry and `target/` |
+| `cache-restore` / `save-cache` | a cache under a `prefix` (turbo, next, target, anything) |
+| `changed-paths` | gates a job on a subdirectory, with git pathspecs |
 
 Checkout stays in the job: a shared action must not decide the ref.
+
+A product whose stack is none of these (Python, Docker, a Makefile) writes its own steps; nothing in the org
+assumes a toolchain. Reusable workflows exist once per stack (`bun-ci`, `node-ci`, `rust-ci`), as thin
+wrappers over those same actions, for a repository that wants no pipeline of its own — dropping one level
+down never means rewriting the job.
 
 The scopes, each with its own pipeline:
 

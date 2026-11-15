@@ -181,32 +181,43 @@ Edit org packages directly in this repo (`packages/*`, `tooling/*`, one commit, 
 ## Product pipelines
 
 Every product owns `.github/workflows/` in its own repository, because every product is different: a different
-stack, a different runtime, different services, a different deploy. Nothing here assumes otherwise.
+stack, a different runtime, different services, a different deploy.
 
-Compose the job from the org prefab when it fits, skip it when it does not:
+The org provides one prefab per stack (Bun, Node with npm/pnpm/yarn, Rust) and one prefab per repetitive step
+(`fetch-base`, `cache-restore`, `save-cache`, `changed-paths`). Pick the pieces that match, write the rest:
 
 ```yaml
+# Bun product, with the org's own package registry
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: n0safe-labs/.github/actions/setup-env@main
-        with:
-          working-directory: .
-          node-auth-token: '${{ secrets.PACKAGES_TOKEN }}'
+      - uses: n0safe-labs/.github/actions/setup-bun@main
+        with: { node-auth-token: '${{ secrets.PACKAGES_TOKEN }}' }
       - run: bun run check:self-contained
       - run: bun run type-check
-      - if: always()
-        uses: n0safe-labs/.github/actions/save-cache@main
 ```
 
-A product that is not a Bun project, needs a browser, needs Postgres, or ships Docker writes its own steps and
-ignores the prefab. That file belongs to the product: add, remove and reorder freely.
+```yaml
+# Node product with pnpm, only when its own directory changed
+      - uses: n0safe-labs/.github/actions/fetch-base@main
+      - uses: n0safe-labs/.github/actions/changed-paths@main
+        id: changed
+        with: { paths: apps/web/** }
+      - uses: n0safe-labs/.github/actions/setup-node@main
+        if: steps.changed.outputs.matched == 'true'
+        with: { package-manager: pnpm, working-directory: apps/web }
+```
 
-`bun-ci.yml` still exists for a repository that deliberately wants no pipeline of its own. It is a convenience,
-not the intended shape: it owns the whole job, so it cannot grow a step.
+A product that is Python, Docker-only, browser-driven or anything else writes its own steps and ignores the
+catalog. Nothing in the org assumes a toolchain. That file belongs to the product: add, remove and reorder
+freely.
+
+The reusable workflows (`bun-ci`, `node-ci`, `rust-ci` in `n0safe-labs/.github`) are the zero-config version
+of the same thing, for a repository that deliberately wants no pipeline of its own. They own the whole job, so
+they cannot grow a step — a product that needs one drops to the actions above.
 
 ## CI caching
 
