@@ -8,9 +8,9 @@ personal repository (`origin`) is never touched.
 | Repository | Content | CI |
 | --- | --- | --- |
 | `<org>/.github` | org profile, reusable `bun-ci` workflow | -- |
-| `<org>/<package>` (18 of them) | ONE org package each (`ui`, `logger`, `config-eslint`, ...), published as `@<org>/<package>` | `ci.yml` (build, type-check, test), `release.yml` (manual publish, dry-run by default) |
+| `<org>/<package>` (18, **archived**) | one org package each, from the first split. They now live as plain directories in `<org>/workspace`; keep them read-only as the per-package history record | -- |
 | `<org>/catalog` | the product listing: one `products/<name>.json` per product (repo, branch, category) | `validate.yml` |
-| `<org>/workspace` | dev superproject: org scripts/docs and every package repo as a git submodule (`packages/*`, `tooling/*`) | none |
+| `<org>/workspace` | the org: every package, every tooling config, org scripts/docs, and the product clones (`products/*`) | `ci.yml` (boundaries, build, type-check, test), `release.yml` (manual publish, dry-run by default) |
 | `<org>/deployer` | the Deployer product **with the full history of the original repository** | `ci.yml` via `bun-ci` (self-containment check, type-check, build). **No deploy.** The old deploy workflow is parked in `.github/workflows-disabled/`. |
 | `<org>/agent-platform` | the agent-platform product | `ci.yml` via `bun-ci` |
 
@@ -123,10 +123,9 @@ bun run ws products add deployer --local      # same, but with this workspace's 
 
 ### How the checkout is linked to GitHub (`ws remotes`)
 
-A workspace checkout has three kinds of links, and none of them should point at an account's old single repository:
+A workspace checkout has two kinds of links, and none of them should point at an account's old single repository:
 
-- the **root** is a clone of `<org>/workspace`;
-- each **package** (`packages/*`, `tooling/*`) is a git submodule linked to its OWN repository;
+- the **root** is a clone of `<org>/workspace`, and it holds the org packages and tooling directly;
 - each **product** (`products/<category>/<name>`) is a clone of its OWN repository.
 
 ```bash
@@ -178,7 +177,7 @@ bun run ws pr status                             # state, checks, review of the 
 The PRs share a branch name; each body gets a `ws-linked` block listing its siblings. Nothing is merged for you: merge the
 package PRs, run `ws impact` and release, bump the products, then merge the product PRs.
 
-Edit org packages inside their submodules (`packages/*`, `tooling/*`: commit and push in each package repo) and products in their own clones.
+Edit org packages directly in this repo (`packages/*`, `tooling/*`, one commit, one CI run) and products in their own clones.
 
 ## CI caching
 

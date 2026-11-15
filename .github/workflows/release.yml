@@ -1,0 +1,40 @@
+# Publish every org package whose version is not on GitHub Packages yet. MANUAL and a DRY RUN by default.
+# The version in each package.json is the version published; bumping it is the release, and re-running is safe
+# (already-published versions are skipped). Dependency order comes from scripts/publish-packages.ts.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only show what would be published
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@${{ github.repository_owner }}'
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Publish
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then bun run publish:dry; else bun scripts/publish-packages.ts --execute; fi

@@ -1,0 +1,9 @@
+node_modules
+dist
+dist.staging-*
+.turbo
+*.tsbuildinfo
+coverage
+.env
+.env.*
+!.env.example

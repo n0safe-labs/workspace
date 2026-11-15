@@ -1,0 +1,158 @@
+{
+    "name": "@n0safe-labs/ui",
+    "version": "1.0.0",
+    "main": "./dist/production/cjs/index.js",
+    "module": "./dist/production/esm/index.mjs",
+    "types": "./dist/types/index.d.ts",
+    "sideEffects": [
+        "**/*.css"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/types/index.d.ts",
+            "development": {
+                "import": "./dist/development/esm/index.mjs",
+                "require": "./dist/development/cjs/index.js"
+            },
+            "production": {
+                "import": "./dist/production/esm/index.mjs",
+                "require": "./dist/production/cjs/index.js"
+            },
+            "default": {
+                "import": "./dist/production/esm/index.mjs",
+                "require": "./dist/production/cjs/index.js"
+            }
+        },
+        "./*": {
+            "types": "./dist/types/*.d.ts",
+            "development": {
+                "import": "./dist/development/esm/*.mjs",
+                "require": "./dist/development/cjs/*.js"
+            },
+            "production": {
+                "import": "./dist/production/esm/*.mjs",
+                "require": "./dist/production/cjs/*.js"
+            },
+            "default": {
+                "import": "./dist/production/esm/*.mjs",
+                "require": "./dist/production/cjs/*.js"
+            }
+        },
+        "./styles/globals.css": "./src/styles/globals.css"
+    },
+    "license": "MIT",
+    "scripts": {
+        "build": "bun --bun pkg-build",
+        "compile": "bun x cross-env COMPILE_MODE=true bun run build",
+        "clean": "rimraf dist",
+        "dev": "bun --bun pkg-build --watch",
+        "format": "bun fmt .",
+        "format:check": "bun fmt --check .",
+        "lint": "bun lint \"**/*.ts*\" --no-script --type-aware",
+        "lint:fix": "bun lint \"**/*.ts*\" --no-script --fix --type-aware",
+        "lint:fix+": "bun lint \"**/*.ts*\" --no-script --fix-suggestions --type-aware",
+        "type-check": "bun check --no-script",
+        "test": "bun --bun vitest run",
+        "test:watch": "bun --bun vitest",
+        "test:coverage": "bun --bun vitest run --coverage",
+        "ui:add": "bun x --bun shadcn@latest add --",
+        "build:types": "bun --bun pkg-build --types"
+    },
+    "peerDependencies": {
+        "react": "^19.2.0",
+        "@hookform/resolvers": "^5.2.2",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "cmdk": "^1.1.1",
+        "framer-motion": "^12.26.2",
+        "lucide-react": "^1.21.0",
+        "next-themes": "^0.4.6",
+        "react-hook-form": "^7.85.0",
+        "sonner": "^2.0.8",
+        "tailwind-merge": "^3.5.0",
+        "tailwindcss-animate": "^1.0.7",
+        "tw-animate-css": "^1.4.0",
+        "zod": "^4.0.0"
+    },
+    "devDependencies": {
+        "@eslint/eslintrc": "^3.3.6",
+        "@eslint/js": "^10.0.1",
+        "@n0safe-labs/config-eslint": "^0.1.0",
+        "@n0safe-labs/config-prettier": "^1.0.0",
+        "@n0safe-labs/config-tailwind": "^0.1.0",
+        "@n0safe-labs/config-typescript": "^0.1.0",
+        "@n0safe-labs/config-vitest": "^1.0.0",
+        "@tailwindcss/postcss": "^4",
+        "@testing-library/jest-dom": "^6.6.3",
+        "@testing-library/react": "^16.1.0",
+        "@testing-library/user-event": "^14.5.2",
+        "@types/node": "^26.0.0",
+        "@types/react": "^19.2.8",
+        "@types/react-dom": "^19.2.0",
+        "@vitejs/plugin-react": "^6.0.2",
+        "@parcel/watcher": "^2.5.4",
+        "delete-cli": "^0.1.3",
+        "eslint": "^10.5.0",
+        "jsdom": "^29.1.1",
+        "next": "16.4.4",
+        "postcss": "^8.4.31",
+        "prettier-plugin-tailwindcss": "^0.8.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "tailwind-variants": "^3.1.1",
+        "tailwindcss": "^4",
+        "tsup": "^8.5.0",
+        "vitest": "^4.1.9",
+        "typescript": "^7.0.2",
+        "@n0safe-labs/pkg-build": "^1.0.0"
+    },
+    "dependencies": {
+        "@hookform/resolvers": "^5.2.2",
+        "@radix-ui/react-collapsible": "^1.1.14",
+        "@radix-ui/react-context-menu": "^2.3.1",
+        "@radix-ui/react-popover": "^1.1.17",
+        "@radix-ui/react-select": "^2.3.1",
+        "@radix-ui/react-slot": "^1.3.0",
+        "@radix-ui/react-tabs": "^1.1.15",
+        "@radix-ui/react-toggle": "^1.1.12",
+        "@n0safe-labs/logger": "^1.0.0",
+        "@n0safe-labs/type-guards": "^1.0.0",
+        "@tanstack/react-form": "^1.28.6",
+        "@tanstack/react-query": "^5.99.0",
+        "@tanstack/react-table": "^8.21.3",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "cmdk": "^1.1.1",
+        "concurrently": "^10.0.3",
+        "date-fns": "^4.1.0",
+        "date-fns-tz": "^3.2.0",
+        "exceljs": "^4.4.0",
+        "framer-motion": "^12.26.2",
+        "lucide-react": "^1.21.0",
+        "next-themes": "^0.4.6",
+        "radix-ui": "^1.6.0",
+        "react-day-picker": "^10.0.1",
+        "react-hook-form": "^7.85.0",
+        "react-use": "^17.6.0",
+        "recharts": "3.8.1",
+        "rimraf": "^6.1.3",
+        "shadcn": "^4.18.0",
+        "sonner": "^2.0.8",
+        "tailwind-merge": "^3.5.0",
+        "tailwindcss-animate": "^1.0.7",
+        "tw-animate-css": "^1.4.0",
+        "zod": "^4.0.0"
+    },
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com",
+        "access": "restricted"
+    },
+    "files": [
+        "dist",
+        "src/styles"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/n0safe-labs/ui.git"
+    }
+}

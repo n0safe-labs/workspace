@@ -1,0 +1,27 @@
+# CI for the org repo: every package and tooling workspace in one run, through the reusable workflow.
+# It installs with a frozen lockfile from the committed bun.lock, then builds, type-checks and tests.
+# Sources resolve to this repo's workspaces, so nothing is fetched from GitHub Packages here.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: n0safe-labs/.github/.github/workflows/bun-ci.yml@main
+    with:
+      scripts: |
+        check:boundaries
+        build
+        type-check
+        test
+    secrets: inherit

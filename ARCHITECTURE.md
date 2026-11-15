@@ -1,14 +1,16 @@
 # Org architecture
 
-This repository is the **org superproject**: the shared packages and tooling every product can use,
-plus a place to mount products for integration. It is designed to be split into many repositories.
+This repository **is the org**: the shared packages and tooling every product can use, plus a place to mount
+products for integration. One repo, one lockfile, one CI, one release; publishing is per package.
 
 ```
-packages/<name>/   shared libraries            -> each becomes its own repo, published as @workspace/<name>
-tooling/<name>/    shared tooling/configs      -> each becomes its own repo, published as @workspace/<name>
+packages/<name>/   shared libraries            published as @<org>/<name>
+tooling/<name>/    shared tooling/configs      published as @<org>/<name>
 products/<cat>/<product>/   a product          -> its own repo, mounted here as a submodule for integration
-scripts/           org-generic scripts only (boundary check, split helper, self-link)
+scripts/           org-generic scripts only (boundary check, product runner, publish)
 ```
+
+The 19 package repositories created by the first split are archived; they hold the original per-package history.
 
 ## The one rule
 
@@ -24,9 +26,10 @@ scripts/           org-generic scripts only (boundary check, split helper, self-
 
 Each org package is shippable alone: its own `package.json` (name, version, `exports`, `files`,
 `publishConfig`), concrete semver ranges for third-party deps (no catalogs), sibling org packages as
-`^<version>` ranges, `tsconfig` extending `@n0safe-labs/config-typescript/config/<x>.json` by package name,
-and its own CI/publish later. Bun links a sibling workspace package locally when the range matches its
-version, so the same manifest works in the monorepo and from the registry.
+`^<version>` ranges, `tsconfig` extending `@n0safe-labs/config-typescript/config/<x>.json` by package name.
+Bun links a sibling workspace package locally when the range matches its version, so the same manifest works
+here and from the registry. That property is what keeps the repo splittable: a package that needs its own
+repo later is a `git subtree split` away, and nothing has to change in its manifest.
 
 ## Products are self-contained roots
 
@@ -65,7 +68,9 @@ root script named after the product, which would tie the org to it, so it is not
 ## GitHub organisation
 
 The repositories, CI, publishing (GitHub Packages) and the step-by-step setup are in [`docs/ORG-SETUP.md`](docs/ORG-SETUP.md).
-`scripts/org-bootstrap.sh` creates the repos from this checkout (dry run by default): one repository per org package, one per product (Deployer with its full git history), and a `workspace` superproject that mounts the package repos as submodules. `scripts/set-org.ts` applies the org name.
+`scripts/org-bootstrap.sh` created the repos from this checkout (dry run by default): the product repositories and
+a `workspace` superproject. That step is historical: the 19 package repositories it also created are archived, and
+their content lives here as plain directories. `scripts/set-org.ts` applies the org name.
 
 ## Splitting into repositories (superseded)
 
@@ -77,9 +82,10 @@ Org package releases: publish from the package repo (`bun publish`), bump the ra
 
 | Check | Where | What it proves |
 | --- | --- | --- |
-| `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products) |
+| `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org | install `--frozen-lockfile`, boundaries, build, type-check, test, **without** product submodules |
+| `.github/workflows/ci.yml` | org | install `--frozen-lockfile`, boundaries, build, type-check, test over every workspace, **without** product submodules |
+| `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
 | `.github/workflows/standalone.yml` | each product | clean checkout (`vendor/*` as submodules), `--frozen-lockfile`, `check:self-contained`, type-check |
 
 Lockfile: `vendor/` has the same layout in the monorepo (synced copies) and standalone (submodules), so a product's
@@ -98,6 +104,7 @@ belong to their parent repo). Remove `vendor/` from the product's `.gitignore` f
 ## Known gaps (not done yet)
 
 - Docker images still assume the monorepo as build context (`TODO(split)` markers in the product's Dockerfiles).
-- Per-package publish workflows for the org package repos are not written (the org CI above is for this superproject).
+- `ws` still carries the submodule commands from the split era (`ws packages update`, `ws remotes`, `ws link`); the
+  packages are plain directories now, so those need pruning.
 - `@n0safe-labs/ui` styling tokens are still bundled in the package (`design-tokens` extraction pending).
 - `@n0safe-labs/config-eslint` builds a ~179 MB `dist` (bundled TypeScript copies): trim before publishing.

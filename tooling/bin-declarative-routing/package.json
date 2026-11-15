@@ -1,0 +1,80 @@
+{
+    "name": "@n0safe-labs/cli-declarative-routing",
+    "version": "0.1.22",
+    "description": "Declarative routes for React (monorepo fork)",
+    "bin": {
+        "declarative-routing": "dist/index.js"
+    },
+    "files": [
+        "dist",
+        "assets"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/types/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "prepublish": "bun run build",
+        "dev": "bun --bun pkg-build --watch",
+        "build": "bun --bun pkg-build",
+        "format": "bun fmt .",
+        "format:check": "bun fmt --check .",
+        "test": "bun --bun vitest run",
+        "test:watch": "bun --bun vitest",
+        "test:ui": "bun --bun vitest --ui",
+        "test:coverage": "bun --bun vitest run --coverage",
+        "type-check": "bun check --no-script",
+        "migrate:unified-info-files": "bun --bun migrations/2026-01-01-unified-info-files.migration.ts",
+        "build:types": "bun --bun pkg-build --types"
+    },
+    "keywords": [],
+    "author": {
+        "name": "Jack Herrington",
+        "email": "jherr@pobox.com"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/n0safe-labs/cli-declarative-routing.git"
+    },
+    "license": "MIT",
+    "devDependencies": {
+        "@n0safe-labs/config-prettier": "^1.0.0",
+        "@n0safe-labs/config-vitest": "^1.0.0",
+        "@types/diff": "^8.0.0",
+        "@types/fs-extra": "^11.0.4",
+        "@types/prompts": "^2.4.2",
+        "@vitest/coverage-v8": "^4.1.9",
+        "@vitest/ui": "^4.1.9",
+        "type-fest": "^5.4.1",
+        "vitest": "^4.1.9",
+        "typescript": "^7.0.2",
+        "@n0safe-labs/pkg-build": "^1.0.0"
+    },
+    "dependencies": {
+        "@antfu/ni": "^30.1.0",
+        "@parcel/watcher": "^2.5.4",
+        "@n0safe-labs/type-guards": "^1.0.0",
+        "boxen": "^8.0.1",
+        "commander": "^15.0.0",
+        "diff": "^9.0.0",
+        "execa": "^9.6.1",
+        "fs-extra": "^11.2.0",
+        "glob": "^13.0.3",
+        "handlebars": "^4.7.8",
+        "kleur": "^4.1.5",
+        "log-symbols": "^7.0.1",
+        "magicast": "^0.5.1",
+        "ora": "^9.0.0",
+        "prompts": "^2.4.2",
+        "zod": "^4.0.0"
+    },
+    "types": "./dist/types/index.d.ts",
+    "main": "./dist/index.js",
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com",
+        "access": "restricted"
+    }
+}

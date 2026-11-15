@@ -1,0 +1,32 @@
+{
+    "name": "@n0safe-labs/compose-run",
+    "version": "0.1.0",
+    "description": "Runs a product's docker compose files with profile selection that cannot be mis-split by the shell: `compose-run --file x.yml api web up --build`.",
+    "type": "module",
+    "bin": {
+        "compose-run": "./src/cli.ts"
+    },
+    "files": [
+        "src",
+        "!src/**/*.spec.ts"
+    ],
+    "license": "MIT",
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com",
+        "access": "restricted"
+    },
+    "scripts": {
+        "type-check": "bun check --no-script",
+        "test": "bun --bun vitest run"
+    },
+    "devDependencies": {
+        "@n0safe-labs/config-typescript": "^0.1.0",
+        "@types/bun": "^1.4.3",
+        "typescript": "^7.0.2",
+        "vitest": "^4.1.9"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/n0safe-labs/compose-run.git"
+    }
+}
