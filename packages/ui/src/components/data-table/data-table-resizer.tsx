@@ -1,15 +1,10 @@
 'use client'
 
-// ** import types
-
-// ** import core packages
 import { GripVertical } from 'lucide-react'
 import React from 'react'
 
-// ** import components
 import { Separator } from '@n0safe-labs/ui/components/shadcn/separator'
 
-// ** import utils
 import { cn } from '@n0safe-labs/ui/lib/utils'
 
 import type { Header, Table } from '@tanstack/react-table'

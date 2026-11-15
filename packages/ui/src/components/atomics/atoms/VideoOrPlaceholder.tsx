@@ -5,30 +5,28 @@ type VideoProps = React.DetailedHTMLProps<
     HTMLVideoElement
 >
 
-const VideoOrPlaceholder: React.FC<
-    Omit<VideoProps, 'src'> & {
-        src?: VideoProps['src'] | null
-        alt?: string | null
-    }
-> = ({ src, alt, children, ...props }) => {
-    if (src) {
-        return (
-            <video src={src} {...props}>
-                {children}
-                {alt ?? 'video'}
-            </video>
-        )
-    }
+type VideoOrPlaceholderProps = Omit<VideoProps, 'src'> & {
+    src?: VideoProps['src'] | null
+    alt?: string | null
+    /**
+     * Source used when `src` is absent. There is no default: the package does not ship a video asset, and the
+     * previous `require()` pointed at a file that was never here. Pass the product's own placeholder.
+     */
+    placeholderSrc?: string
+}
+
+const VideoOrPlaceholder: React.FC<VideoOrPlaceholderProps> = ({
+    src,
+    alt,
+    placeholderSrc,
+    children,
+    ...props
+}) => {
+    const source = src ?? placeholderSrc
     return (
-        <video
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-            src={
-                require('@n0safe-labs/ui/assets/video/placeholder.mp4') as string
-            }
-            {...props}
-        >
+        <video src={source} {...props}>
             {children}
-            {alt}
+            {src ? (alt ?? 'video') : alt}
         </video>
     )
 }

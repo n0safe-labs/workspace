@@ -77,7 +77,7 @@ export function flattenHierarchicalData<T extends ExportableData>(
             )
 
             if (subRows && Array.isArray(subRows) && subRows.length > 0) {
-                flatten(subRows, depth + 1)
+                flatten(subRows as T[], depth + 1)
             }
         })
     }
@@ -108,6 +108,21 @@ export type DataTransformFunction<T extends ExportableData> = (
 ) => ExportableData
 
 /**
+ * One cell as text. Objects are serialised instead of falling back to `[object Object]`, which is what
+ * `String(value)` produced and what the type-aware lint (rightly) refused.
+ */
+function toCell(value: unknown): string {
+    if (value === null || value === undefined) return ''
+    if (typeof value === 'string') return value
+    if (typeof value === 'number' || typeof value === 'boolean') {
+        return String(value)
+    }
+    if (value instanceof Date) return value.toISOString()
+    const json: unknown = JSON.stringify(value)
+    return typeof json === 'string' ? json : ''
+}
+
+/**
  * Convert array of objects to CSV string
  */
 function convertToCSV<T extends ExportableData>(
@@ -121,12 +136,12 @@ function convertToCSV<T extends ExportableData>(
     }
 
     // Create CSV header row with column mapping if provided
-    let csvContent = ''
+    let csvContent: string
 
     if (columnMapping) {
         // Use column mapping for header names
         const headerRow = headers.map((header) => {
-            const mappedHeader = columnMapping[header] || header
+            const mappedHeader = columnMapping[header] ?? header
             // Escape quotes and wrap in quotes if contains comma
             return mappedHeader.includes(',') || mappedHeader.includes('"')
                 ? `"${mappedHeader.replace(/"/g, '""')}"`
@@ -150,8 +165,7 @@ function convertToCSV<T extends ExportableData>(
             const value = transformedItem[header]
 
             // Convert all values to string and properly escape for CSV
-            const cellValue =
-                value === null || value === undefined ? '' : String(value)
+            const cellValue = toCell(value)
             // Escape quotes and wrap in quotes if contains comma
             const escapedValue =
                 cellValue.includes(',') || cellValue.includes('"')
@@ -189,7 +203,7 @@ function downloadFile(blob: Blob, filename: string) {
 export function exportToCSV<T extends ExportableData>(
     data: T[],
     filename: string,
-    headers: string[] = Object.keys(data[0] || {}),
+    headers: string[] = Object.keys(data[0] ?? {}),
     columnMapping?: Record<string, string>,
     transformFunction?: DataTransformFunction<T>
 ): boolean {
@@ -252,8 +266,8 @@ export async function exportToExcel<T extends ExportableData>(
 
         // If no column mapping is provided, create one from the data keys
         const mapping =
-            columnMapping ||
-            Object.keys(data[0] || {}).reduce<Record<string, string>>(
+            columnMapping ??
+            Object.keys(data[0] ?? {}).reduce<Record<string, string>>(
                 (acc, key) => {
                     acc[key] =
                         key.charAt(0).toUpperCase() +
@@ -268,13 +282,13 @@ export async function exportToExcel<T extends ExportableData>(
         const worksheet = workbook.addWorksheet('Data')
 
         // Determine columns to export
-        const columnsToExport = headers || Object.keys(mapping)
+        const columnsToExport = headers ?? Object.keys(mapping)
 
         // Set up columns with headers and widths
         worksheet.columns = columnsToExport.map((key, index) => ({
-            header: mapping[key] || key,
+            header: mapping[key] ?? key,
             key: key,
-            width: columnWidths?.[index]?.wch || 15, // Default width of 15 if not specified
+            width: columnWidths?.[index]?.wch ?? 15, // Default width of 15 if not specified
         }))
 
         // Apply transformation function first if provided, then add data rows
@@ -283,7 +297,7 @@ export async function exportToExcel<T extends ExportableData>(
                 ? transformFunction(item)
                 : item
 
-            const row: Record<string, any> = {}
+            const row: Record<string, unknown> = {}
             for (const key of columnsToExport) {
                 if (key in transformedItem) {
                     row[key] = transformedItem[key]
@@ -363,7 +377,7 @@ export async function exportData<T extends ExportableData>(
         }
 
         // Get entity name for display in notifications
-        const entityName = options?.entityName || 'items'
+        const entityName = options?.entityName ?? 'items'
 
         // Generate timestamp for filename
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-')

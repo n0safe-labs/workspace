@@ -1,10 +1,10 @@
 'use client'
 
-import * as React from 'react'
-import { cn } from '@n0safe-labs/ui/lib/utils'
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
+import * as React from 'react'
 
 import { Button } from '@n0safe-labs/ui/components/shadcn/button'
+import { cn } from '@n0safe-labs/ui/lib/utils'
 
 function AlertDialog({
     ...props

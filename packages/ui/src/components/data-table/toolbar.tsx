@@ -8,19 +8,42 @@ import {
     CheckSquare,
     MoveHorizontal,
 } from 'lucide-react'
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useState, useRef } from 'react'
 
 import { CalendarDatePicker } from '@n0safe-labs/ui/components/calendar-date-picker'
 import { DataTableExport } from '@n0safe-labs/ui/components/data-table/data-export'
 import type { SubRowsConfig } from '@n0safe-labs/ui/components/data-table/data-table'
 import { formatDate } from '@n0safe-labs/ui/components/data-table/utils/date-format'
 import { resetUrlState } from '@n0safe-labs/ui/components/data-table/utils/deep-utils'
+import { parseDateFromUrl } from '@n0safe-labs/ui/components/data-table/utils/url-state'
 import type {
     DataTransformFunction,
     ExportableData,
 } from '@n0safe-labs/ui/components/data-table/utils/export-utils'
 import type { TableConfig } from '@n0safe-labs/ui/components/data-table/utils/table-config'
-import { parseDateFromUrl } from '@n0safe-labs/ui/components/data-table/utils/url-state'
+
+interface DateBounds {
+    from: Date | undefined
+    to: Date | undefined
+}
+
+/** The URL/parent date strings as dates. Pure, so it can run during render. */
+function toDateRange(range: {
+    from_date?: string
+    to_date?: string
+}): DateBounds {
+    return {
+        from: range.from_date ? parseDateFromUrl(range.from_date) : undefined,
+        to: range.to_date ? parseDateFromUrl(range.to_date) : undefined,
+    }
+}
+
+function sameDates(a: DateBounds, b: DateBounds): boolean {
+    return (
+        a.from?.getTime() === b.from?.getTime() &&
+        a.to?.getTime() === b.to?.getTime()
+    )
+}
 import { DataTableViewOptions } from '@n0safe-labs/ui/components/data-table/view-options'
 import { Button } from '@n0safe-labs/ui/components/shadcn/button'
 import { Input } from '@n0safe-labs/ui/components/shadcn/input'
@@ -152,92 +175,35 @@ export function DataTableToolbar<TData extends ExportableData>({
             : { parents: [], subrows: [] }
 
     // Use prop counts if available (cross-page), otherwise use current page counts
-    const parentCount =
-        totalParentCountProp !== undefined
-            ? totalParentCountProp
-            : parents.length
-    const subrowCount =
-        totalSubrowCountProp !== undefined
-            ? totalSubrowCountProp
-            : subrows.length
+    const parentCount = totalParentCountProp ?? parents.length
+    const subrowCount = totalSubrowCountProp ?? subrows.length
 
-    // Get search value from table state as fallback
-    const currentSearchFromTable =
-        (table.getState().globalFilter as string) || ''
-
-    // Local (debounced) search input state. Source of truth is the parent `search` state.
-    const [localSearch, setLocalSearch] = useState(
-        search || currentSearchFromTable
-    )
-
-    // Track if the search is being updated locally
-    const isLocallyUpdatingSearch = useRef(false)
-
-    // Update local search when external state changes (URL state / parent state)
-    useEffect(() => {
-        // Skip if local update is in progress
-        if (isLocallyUpdatingSearch.current) {
-            return
-        }
-        if (search !== localSearch) {
-            setLocalSearch(search)
-        }
-    }, [search, localSearch])
-
+    // Local (debounced) search input. The source of truth is the parent `search`, or the table's global
+    // filter when the parent does not drive it. Adjusting state during render is React's documented
+    // alternative to a sync effect: one commit instead of two, and no cascading render.
     const tableSearch = (table.getState().globalFilter as string) || ''
-    // Also update local search when table globalFilter changes
-    useEffect(() => {
-        // Skip if local update is in progress
-        if (isLocallyUpdatingSearch.current) {
-            return
-        }
+    const externalSearch = search || tableSearch
+    const [localSearch, setLocalSearch] = useState(externalSearch)
+    const [syncedSearch, setSyncedSearch] = useState(externalSearch)
+    if (externalSearch !== syncedSearch) {
+        setSyncedSearch(externalSearch)
+        setLocalSearch(externalSearch)
+    }
 
-        if (tableSearch !== localSearch && tableSearch !== '') {
-            setLocalSearch(tableSearch)
-        }
-    }, [tableSearch, localSearch])
-
-    // Reference to track if we're currently updating dates
-    const isUpdatingDates = useRef(false)
-
-    // Reference to track the last set date values to prevent updates with equal values
-    const lastSetDates = useRef<{
-        from: Date | undefined
-        to: Date | undefined
-    }>({ from: undefined, to: undefined })
-
-    // Memoize the getInitialDates function to prevent unnecessary recreations
-    const getInitialDates = useCallback((): {
-        from: Date | undefined
-        to: Date | undefined
-    } => {
-        // If we're in the middle of an update, don't re-parse to avoid cycles
-        if (isUpdatingDates.current) {
-            return lastSetDates.current
-        }
-
-        const fromDate = dateRange.from_date
-            ? parseDateFromUrl(dateRange.from_date)
-            : undefined
-        const toDate = dateRange.to_date
-            ? parseDateFromUrl(dateRange.to_date)
-            : undefined
-
-        lastSetDates.current = { from: fromDate, to: toDate }
-
-        return { from: fromDate, to: toDate }
-    }, [dateRange.from_date, dateRange.to_date])
-
-    // Initial state with date values from URL
-    const [dates, setDates] = useState<{
-        from: Date | undefined
-        to: Date | undefined
-    }>(getInitialDates())
-
-    // Track if user has explicitly changed dates
+    // Dates from the URL/parent state. `dates` is the local copy the picker edits; `syncedDates` is what the
+    // outside said last, so an external change is detected during render instead of in an effect.
+    const initialDates = toDateRange(dateRange)
+    const [dates, setDates] = useState(initialDates)
+    const [syncedDates, setSyncedDates] = useState(initialDates)
     const [datesModified, setDatesModified] = useState(
-        !!dates.from || !!dates.to
+        !!initialDates.from || !!initialDates.to
     )
+
+    if (!sameDates(initialDates, syncedDates)) {
+        setSyncedDates(initialDates)
+        setDates(initialDates)
+        setDatesModified(!!initialDates.from || !!initialDates.to)
+    }
 
     // Determine if any filters are active
     const isFiltered = tableFiltered || !!localSearch || datesModified
@@ -261,8 +227,6 @@ export function DataTableToolbar<TData extends ExportableData>({
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value
 
-        // Mark that search is being updated locally
-        isLocallyUpdatingSearch.current = true
         setLocalSearch(value)
 
         // Clear any existing timer to prevent race conditions
@@ -274,83 +238,26 @@ export function DataTableToolbar<TData extends ExportableData>({
         searchDebounceTimerRef.current = setTimeout(() => {
             // Trim whitespace before sending to backend API
             const trimmedValue = value.trim()
+            // Our own echo: keep the untrimmed text in the input, do not treat the round trip as external.
+            setSyncedSearch(trimmedValue)
             setSearch(trimmedValue)
             searchDebounceTimerRef.current = null
-
-            // Reset the local update flag after a short delay
-            // This ensures URL changes don't override the input immediately
-            setTimeout(() => {
-                isLocallyUpdatingSearch.current = false
-            }, 100)
         }, 500)
     }
 
-    // Listen for URL parameter changes and update local state if needed
-    useEffect(() => {
-        // Skip this effect if we're currently updating the dates ourselves
-        if (isUpdatingDates.current) {
-            return
-        }
-
-        const newDates = getInitialDates()
-
-        // Check if dates have actually changed to avoid unnecessary updates
-        const hasFromChanged =
-            (newDates.from && !dates.from) ||
-            (!newDates.from && dates.from) ||
-            (newDates.from &&
-                dates.from &&
-                newDates.from.getTime() !== dates.from.getTime())
-
-        const hasToChanged =
-            (newDates.to && !dates.to) ||
-            (!newDates.to && dates.to) ||
-            (newDates.to &&
-                dates.to &&
-                newDates.to.getTime() !== dates.to.getTime())
-
-        if (hasFromChanged || hasToChanged) {
-            setDates(newDates)
-            setDatesModified(!!(newDates.from || newDates.to))
-        }
-    }, [dates, getInitialDates])
-
     // Handle date selection for filtering
     const handleDateSelect = ({ from, to }: { from: Date; to: Date }) => {
-        // Compare with previous dates to avoid unnecessary updates
-        const hasFromChanged =
-            (from && !dates.from) ||
-            (!from && dates.from) ||
-            (from && dates.from && from.getTime() !== dates.from.getTime())
+        if (sameDates({ from, to }, dates)) return
 
-        const hasToChanged =
-            (to && !dates.to) ||
-            (!to && dates.to) ||
-            (to && dates.to && to.getTime() !== dates.to.getTime())
-
-        // Only update if dates have actually changed
-        if (!hasFromChanged && !hasToChanged) {
-            return
-        }
-
-        // Set flag to prevent update loops
-        isUpdatingDates.current = true
-
-        // Update internal state
         setDates({ from, to })
+        // Record the echo, so the render-time sync above does not treat our own change as external.
+        setSyncedDates({ from, to })
         setDatesModified(true)
-        lastSetDates.current = { from, to }
 
-        // Convert dates to strings in YYYY-MM-DD format for the API
         setDateRange({
-            from_date: from ? formatDate(from) : '',
-            to_date: to ? formatDate(to) : '',
+            from_date: formatDate(from),
+            to_date: formatDate(to),
         })
-
-        // Reset the updating flag after a delay
-        setTimeout(() => {
-            isUpdatingDates.current = false
-        }, 100)
     }
 
     // Reset all filters and URL state
@@ -363,17 +270,14 @@ export function DataTableToolbar<TData extends ExportableData>({
             clearTimeout(searchDebounceTimerRef.current)
             searchDebounceTimerRef.current = null
         }
-        isLocallyUpdatingSearch.current = false
-
         // Reset search
         setLocalSearch('')
+        setSyncedSearch('')
         setSearch('')
 
         // Reset dates to undefined (no filter)
-        setDates({
-            from: undefined,
-            to: undefined,
-        })
+        setDates({ from: undefined, to: undefined })
+        setSyncedDates({ from: undefined, to: undefined })
         setDatesModified(false)
         setDateRange({
             from_date: '',
@@ -400,7 +304,7 @@ export function DataTableToolbar<TData extends ExportableData>({
                 {config.enableSearch && (
                     <Input
                         placeholder={
-                            config.searchPlaceholder ||
+                            config.searchPlaceholder ??
                             `Search ${entityName}...`
                         }
                         value={localSearch}

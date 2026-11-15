@@ -107,18 +107,18 @@ export const CalendarDatePicker = React.forwardRef<
             numberOfMonths === 2 ? 'This Year' : 'Today'
         )
         const [monthFrom, setMonthFrom] = React.useState<Date | undefined>(
-            date?.from
+            date.from
         )
         const [yearFrom, setYearFrom] = React.useState<number | undefined>(
-            date?.from?.getFullYear()
+            date.from?.getFullYear()
         )
         const [monthTo, setMonthTo] = React.useState<Date | undefined>(
-            numberOfMonths === 2 ? date?.to : date?.from
+            numberOfMonths === 2 ? date.to : date.from
         )
         const [yearTo, setYearTo] = React.useState<number | undefined>(
             numberOfMonths === 2
-                ? date?.to?.getFullYear()
-                : date?.from?.getFullYear()
+                ? date.to?.getFullYear()
+                : date.from?.getFullYear()
         )
         const [highlightedPart, setHighlightedPart] = React.useState<
             string | null
@@ -146,7 +146,9 @@ export const CalendarDatePicker = React.forwardRef<
             setYearFrom(from.getFullYear())
             setMonthTo(to)
             setYearTo(to.getFullYear())
-            closeOnSelect && setIsPopoverOpen(false)
+            if (closeOnSelect) {
+                setIsPopoverOpen(false)
+            }
         }
 
         const handleDateSelect = (range: DateRange | undefined) => {
@@ -184,7 +186,7 @@ export const CalendarDatePicker = React.forwardRef<
                     const from =
                         numberOfMonths === 2
                             ? startOfMonth(toDate(newMonth, { timeZone }))
-                            : date?.from
+                            : date.from
                               ? new Date(
                                     date.from.getFullYear(),
                                     newMonth.getMonth(),
@@ -229,11 +231,7 @@ export const CalendarDatePicker = React.forwardRef<
             if (part === 'from') {
                 if (years.includes(newYear)) {
                     const newMonth = monthFrom
-                        ? new Date(
-                              newYear,
-                              monthFrom ? monthFrom.getMonth() : 0,
-                              1
-                          )
+                        ? new Date(newYear, monthFrom.getMonth(), 1)
                         : new Date(newYear, 0, 1)
                     const from =
                         numberOfMonths === 2
@@ -337,7 +335,7 @@ export const CalendarDatePicker = React.forwardRef<
             setHighlightedPart(null)
         }
 
-        const handleWheel = (event: React.WheelEvent, part: string) => {
+        const handleWheel = (event: React.WheelEvent) => {
             event.preventDefault()
             setSelectedRange(null)
             if (highlightedPart === 'firstDay') {
@@ -388,7 +386,17 @@ export const CalendarDatePicker = React.forwardRef<
             }
         }
 
+        // The listeners are attached once per id and read the latest handler through a ref, so a changed
+        // date or highlighted part does not re-attach them (and the handler is never stale).
+        const handleWheelRef = React.useRef(handleWheel)
         React.useEffect(() => {
+            handleWheelRef.current = handleWheel
+        })
+
+        React.useEffect(() => {
+            const listener = (event: Event) => {
+                handleWheelRef.current(event as unknown as React.WheelEvent)
+            }
             const firstDayElement = document.getElementById(`firstDay-${id}`)
             const firstMonthElement = document.getElementById(
                 `firstMonth-${id}`
@@ -413,13 +421,9 @@ export const CalendarDatePicker = React.forwardRef<
 
             const addPassiveEventListener = (element: HTMLElement | null) => {
                 if (element) {
-                    element.addEventListener(
-                        'wheel',
-                        handleWheel as unknown as EventListener,
-                        {
-                            passive: false,
-                        }
-                    )
+                    element.addEventListener('wheel', listener, {
+                        passive: false,
+                    })
                 }
             }
 
@@ -428,14 +432,11 @@ export const CalendarDatePicker = React.forwardRef<
             return () => {
                 elements.forEach((element) => {
                     if (element) {
-                        element.removeEventListener(
-                            'wheel',
-                            handleWheel as unknown as EventListener
-                        )
+                        element.removeEventListener('wheel', listener)
                     }
                 })
             }
-        }, [highlightedPart, date])
+        }, [id])
 
         const formatWithTz = (date: Date, fmt: string) =>
             formatInTimeZone(date, timeZone, fmt)
@@ -465,7 +466,7 @@ export const CalendarDatePicker = React.forwardRef<
                         >
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             <span>
-                                {date?.from ? (
+                                {date.from ? (
                                     date.to ? (
                                         <>
                                             <span

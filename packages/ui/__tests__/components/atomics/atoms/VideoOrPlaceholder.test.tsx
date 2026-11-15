@@ -1,12 +1,7 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import VideoOrPlaceholder from '../../../../src/components/atomics/atoms/VideoOrPlaceholder'
-
-// Mock asset imports
-vi.mock('../../../assets/video/placeholder.mp4', () => ({
-    default: 'placeholder.mp4',
-}))
 
 describe('VideoOrPlaceholder Component', () => {
     it('should render video with src when src is provided', () => {
@@ -25,21 +20,27 @@ describe('VideoOrPlaceholder Component', () => {
         expect(video).toHaveTextContent('Test video')
     })
 
-    it('should render placeholder video when src is null', () => {
-        render(<VideoOrPlaceholder src={null} alt="Placeholder video" />)
+    it('should render the given placeholder when src is null', () => {
+        render(
+            <VideoOrPlaceholder
+                src={null}
+                alt="Placeholder video"
+                placeholderSrc="/placeholder.mp4"
+            />
+        )
 
         const video = document.querySelector('video')
         expect(video).toBeInTheDocument()
-        expect(video?.getAttribute('src')).toContain('placeholder.mp4')
+        expect(video).toHaveAttribute('src', '/placeholder.mp4')
         expect(video).toHaveTextContent('Placeholder video')
     })
 
-    it('should render placeholder video when src is undefined', () => {
+    it('should render no source when neither src nor placeholderSrc is given', () => {
         render(<VideoOrPlaceholder />)
 
         const video = document.querySelector('video')
         expect(video).toBeInTheDocument()
-        expect(video?.getAttribute('src')).toContain('placeholder.mp4')
+        expect(video).not.toHaveAttribute('src')
     })
 
     it('should render with children', () => {
@@ -91,10 +92,16 @@ describe('VideoOrPlaceholder Component', () => {
     })
 
     it('should render placeholder with alt text when src is null', () => {
-        render(<VideoOrPlaceholder src={null} alt="Custom alt text" />)
+        render(
+            <VideoOrPlaceholder
+                src={null}
+                alt="Custom alt text"
+                placeholderSrc="/placeholder.mp4"
+            />
+        )
 
         const video = document.querySelector('video')
-        expect(video?.getAttribute('src')).toContain('placeholder.mp4')
+        expect(video).toHaveAttribute('src', '/placeholder.mp4')
         expect(video).toHaveTextContent('Custom alt text')
     })
 

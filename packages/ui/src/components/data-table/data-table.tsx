@@ -1,22 +1,5 @@
 'use client'
 
-// ** import types
-import type {
-    CellContext,
-    ColumnDef,
-    Row,
-    ExpandedState,
-    TableOptions,
-} from '@tanstack/react-table'
-
-/** Column definition extended with meta and accessorKey for header rendering. */
-// NOTE: type alias, not interface — `ColumnDef<TData>` is a complex
-// intersection type that interfaces cannot extend.
-type ColumnDefWithMeta<TData = unknown> = ColumnDef<TData> & {
-    meta?: { title?: string }
-    accessorKey?: string
-}
-
 // ** import core packages
 import {
     type ColumnSizingState,
@@ -75,6 +58,22 @@ import {
     TableRow,
 } from '@n0safe-labs/ui/components/shadcn/table'
 import { cn } from '@n0safe-labs/ui/lib/utils'
+
+import type {
+    CellContext,
+    ColumnDef,
+    Row,
+    ExpandedState,
+    TableOptions,
+} from '@tanstack/react-table'
+
+/** Column definition extended with meta and accessorKey for header rendering. */
+// NOTE: type alias, not interface — `ColumnDef<TData>` is a complex
+// intersection type that interfaces cannot extend.
+type ColumnDefWithMeta<TData = unknown> = ColumnDef<TData> & {
+    meta?: { title?: string }
+    accessorKey?: string
+}
 
 // Define types for the data fetching function params and result
 interface DataFetchParams {
@@ -207,7 +206,7 @@ interface DataTableProps<TData extends ExportableData, TValue> {
 
     getSubRowColumns?: (
         handleRowDeselection: ((rowId: string) => void) | null | undefined
-    ) => ColumnDef<any>[]
+    ) => ColumnDef<TData>[]
 
     // Data fetching function
     fetchDataFn:
@@ -955,30 +954,39 @@ export function DataTable<TData extends ExportableData, TValue>({
               )
             : null
 
-    // If using React Query, update state based on query result
+    // If using React Query, update state based on query result. The fields are read into locals so the effect
+    // depends on values, not on the result object React Query recreates on every render.
+    const queryData = queryResult?.data
+    const queryIsLoading = queryResult?.isLoading
+    const queryIsSuccess = queryResult?.isSuccess
+    const queryIsError = queryResult?.isError
+    const queryError = queryResult?.error
+    const hasQuery = queryResult !== null
+
     useEffect(() => {
-        if (queryResult) {
-            setIsLoading(queryResult.isLoading)
-            if (queryResult.isSuccess && queryResult.data) {
-                setData(queryResult.data)
-                setIsError(false)
-                setError(null)
-            }
-            if (queryResult.isError) {
-                setIsError(true)
-                setError(
-                    queryResult.error instanceof Error
-                        ? queryResult.error
-                        : new Error('Unknown error')
-                )
-            }
+        if (!hasQuery) return
+
+        setIsLoading(queryIsLoading ?? false)
+        if (queryIsSuccess && queryData) {
+            setData(queryData)
+            setIsError(false)
+            setError(null)
+        }
+        if (queryIsError) {
+            setIsError(true)
+            setError(
+                queryError instanceof Error
+                    ? queryError
+                    : new Error('Unknown error')
+            )
         }
     }, [
-        queryResult?.data,
-        queryResult?.isLoading,
-        queryResult?.isSuccess,
-        queryResult?.isError,
-        queryResult?.error,
+        hasQuery,
+        queryData,
+        queryError,
+        queryIsError,
+        queryIsLoading,
+        queryIsSuccess,
     ])
 
     // Memoized pagination state
@@ -1050,14 +1058,14 @@ export function DataTable<TData extends ExportableData, TValue>({
         [setSortBy, setSortOrder, sorting]
     )
 
-    const handleColumnFiltersChange = useCallback(
-        createColumnFiltersHandler(setColumnFilters),
-        []
+    const handleColumnFiltersChange = useMemo(
+        () => createColumnFiltersHandler(setColumnFilters),
+        [setColumnFilters]
     )
 
-    const handleColumnVisibilityChange = useCallback(
-        createColumnVisibilityHandler(setColumnVisibility),
-        []
+    const handleColumnVisibilityChange = useMemo(
+        () => createColumnVisibilityHandler(setColumnVisibility),
+        [setColumnVisibility]
     )
 
     const handlePaginationChange = useCallback(
@@ -1281,17 +1289,18 @@ export function DataTable<TData extends ExportableData, TValue>({
     )
 
     // Create keyboard navigation handler
-    const handleKeyDown = useCallback(
-        createKeyboardNavigationHandler(
-            table,
-            onRowClick
-                ? (rowData: TData, rowIndex: number) => {
-                      // Handle keyboard activation (Enter/Space) for row clicks
-                      onRowClick(rowData, rowIndex)
-                  }
-                : undefined
-        ),
-        [onRowClick]
+    const handleKeyDown = useMemo(
+        () =>
+            createKeyboardNavigationHandler(
+                table,
+                onRowClick
+                    ? (rowData: TData, rowIndex: number) => {
+                          // Handle keyboard activation (Enter/Space) for row clicks
+                          onRowClick(rowData, rowIndex)
+                      }
+                    : undefined
+            ),
+        [table, onRowClick]
     )
 
     // Add an effect to validate page number when page size changes
