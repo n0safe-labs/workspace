@@ -26,7 +26,6 @@
         "products": "bun scripts/product.ts --all",
         "set-org": "bun scripts/set-org.ts",
         "publish:dry": "bun scripts/publish-packages.ts",
-        "org:bootstrap": "bash scripts/org-bootstrap.sh",
         "ws": "bun scripts/ws.ts",
         "init": "bun scripts/ws.ts init"
     },

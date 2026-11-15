@@ -5,9 +5,7 @@
  *   bun run product                         list discovered products
  *   bun run product <name>                  list that product's scripts
  *   bun run product <name> <script> [args]  run `bun run <script> [args]` in products/<cat>/<name>
- *   bun run product <name> install          install the product's dependencies (syncs vendor/ first)
- *   bun run product <name> plan-submodules <base-url>   print the commands that turn vendor/ into git submodules
- *   bun run products <script> [args]        run <script> in EVERY product that defines it
+ *   bun run product <name> install          install the product's dependencies (syncs vendor/ first) *   bun run products <script> [args]        run <script> in EVERY product that defines it
  *
  * Products are discovered from `products/<category>/<name>/package.json` at call time, so adding or
  * removing a product needs no change here or in the root package.json.
@@ -21,11 +19,12 @@ const ROOT = resolve(import.meta.dir, '..')
 const PRODUCTS = join(ROOT, 'products')
 
 /**
- * Inside the monorepo a product vendors the org packages it needs into `<product>/vendor/{packages,tooling}`
- * (git-ignored COPIES, kept in sync on every run). Turborepo refuses workspaces outside its root and
- * canonicalizes symlinks, so a real directory inside the product is the only layout both Bun and Turborepo
- * accept. It is also the shape the product has after the split, when `vendor/*` are git submodules of the org
- * package repos. Only the transitive closure of the `@n0safe-labs/*` dependencies the product declares is copied.
+ * While developing against the org, a product can vendor the org packages it needs into
+ * `<product>/vendor/{packages,tooling}` (git-ignored COPIES, kept in sync on every run, opt in with `ws link`).
+ * Turborepo refuses workspaces outside its root and canonicalizes symlinks, so a real directory inside the
+ * product is the only layout both Bun and Turborepo accept. Only the transitive closure of the
+ * `@n0safe-labs/*` dependencies the product declares is copied. In a standalone checkout `vendor` is absent,
+ * the workspace globs match nothing, and the same semver ranges resolve from the registry.
  * Standalone (no org checkout), `vendor` is absent, the workspace globs match nothing and the same semver ranges
  * resolve from the registry.
  *
@@ -267,19 +266,6 @@ if (script === 'link-watch') {
         })
     }
     await new Promise(() => {})
-}
-if (script === 'plan-submodules') {
-    // After the split, each vendored org package becomes a git submodule of its own repo (repo name = package dir name).
-    const base = rest[0]
-    if (!base) {
-        console.error(`usage: bun run product ${first} plan-submodules <base-url>`)
-        process.exit(2)
-    }
-    const roots = [...product.vendored].filter((rel) => ![...product.vendored].some((other) => other !== rel && rel.startsWith(`${other}/`)))
-    console.log(`# in ${relative(ROOT, product.dir)}: remove "vendor/" from .gitignore, delete the synced copies, then:`)
-    console.log('rm -rf vendor')
-    for (const rel of roots.sort()) console.log(`git submodule add ${base}/${rel.split('/').pop()}.git vendor/${rel}`)
-    process.exit(0)
 }
 const resolved = resolveScript(product, script)
 if (!resolved) {
