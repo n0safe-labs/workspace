@@ -52,7 +52,7 @@ jobs:
           paths: .turbo-cache
           prefix: turbo
       - name: Turbo
-        run: bunx turbo run check:boundaries build type-check test format:check --filter="//" --filter="...[${TURBO_BASE}]"
+        run: bunx turbo run check:boundaries build type-check lint test format:check --filter="//" --filter="...[${TURBO_BASE}]"
       - if: always()
         uses: n0safe-labs/.github/actions/save-cache@main
         with:
@@ -73,8 +73,7 @@ jobs:
   #       - if: always()
   #         uses: n0safe-labs/.github/actions/save-cache@main
   #
-  # lint is a Turbo task already, left out of the run above until the pre-existing failures are fixed:
-  # @n0safe-labs/ui reports 33 errors / 23 warnings that need judgement (no-unnecessary-condition,
-  # prefer-nullish-coalescing — auto-fix changes behaviour, so it is a code decision, not a formatting one)
-  # and @n0safe-labs/logger fails too. Add `lint` to the task list once those are clean.
+  # lint runs with the rest: every workspace is at 0 lint errors. A few warnings remain where Bun's linter
+  # disagrees with itself (import/order on commented import groups, exhaustive-deps on an intentional
+  # memoization); warnings do not fail `bun run lint`, so they do not fail CI either.
   # ---------------------------------------------------------------------------------------------------

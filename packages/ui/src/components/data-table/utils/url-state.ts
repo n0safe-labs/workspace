@@ -118,67 +118,76 @@ export function useUrlState<T>(
     // Add a reference to track the last value we updated to
     const lastSetValue = useRef<T>(defaultValue)
 
-    // Custom serialization/deserialization functions
-    const serialize =
-        options.serialize ??
-        ((value: T) =>
-            typeof value === 'object' ? JSON.stringify(value) : String(value))
+    // Custom serialization/deserialization functions, memoized: the callbacks below depend on them, and a new
+    // identity every render would rebuild them and re-run the sync effect.
+    const serialize = useMemo(
+        () =>
+            options.serialize ??
+            ((value: T) =>
+                typeof value === 'object'
+                    ? JSON.stringify(value)
+                    : String(value)),
+        [options.serialize]
+    )
 
-    const deserialize =
-        options.deserialize ??
-        ((value: string) => {
-            try {
-                if (typeof defaultValue === 'number') {
-                    const num = Number(value)
-                    // Check if the parsed value is a valid number
-                    if (Number.isNaN(num)) return defaultValue
-                    return num as unknown as T
-                }
-
-                if (typeof defaultValue === 'boolean') {
-                    return (value === 'true') as unknown as T
-                }
-
-                if (typeof defaultValue === 'object') {
-                    try {
-                        const parsed = JSON.parse(value) as T
-                        // Validate the structure matches what we expect
-                        if (parsed && typeof parsed === 'object') {
-                            // For dateRange, check if it has the expected properties
-                            if (key === 'dateRange') {
-                                const dateRange = parsed as {
-                                    from_date?: string
-                                    to_date?: string
-                                }
-                                if (
-                                    !dateRange.from_date ||
-                                    !dateRange.to_date
-                                ) {
-                                    console.warn(
-                                        `Invalid dateRange format in URL: ${value}`
-                                    )
-                                    return defaultValue
-                                }
-                            }
-                            return parsed
-                        }
-                        return defaultValue
-                    } catch (e) {
-                        console.warn(
-                            `Error parsing JSON from URL parameter ${key}: ${String(e)}`
-                        )
-                        return defaultValue
+    const deserialize = useMemo(
+        () =>
+            options.deserialize ??
+            ((value: string) => {
+                try {
+                    if (typeof defaultValue === 'number') {
+                        const num = Number(value)
+                        // Check if the parsed value is a valid number
+                        if (Number.isNaN(num)) return defaultValue
+                        return num as unknown as T
                     }
-                }
 
-                return value as unknown as T
-            } catch (e) {
-                console.warn(
-                    `Error deserializing URL parameter ${key}: ${String(e)}`
-                )
-                return defaultValue
-            }
-        })
+                    if (typeof defaultValue === 'boolean') {
+                        return (value === 'true') as unknown as T
+                    }
+
+                    if (typeof defaultValue === 'object') {
+                        try {
+                            const parsed = JSON.parse(value) as T
+                            // Validate the structure matches what we expect
+                            if (parsed && typeof parsed === 'object') {
+                                // For dateRange, check if it has the expected properties
+                                if (key === 'dateRange') {
+                                    const dateRange = parsed as {
+                                        from_date?: string
+                                        to_date?: string
+                                    }
+                                    if (
+                                        !dateRange.from_date ||
+                                        !dateRange.to_date
+                                    ) {
+                                        console.warn(
+                                            `Invalid dateRange format in URL: ${value}`
+                                        )
+                                        return defaultValue
+                                    }
+                                }
+                                return parsed
+                            }
+                            return defaultValue
+                        } catch (e) {
+                            console.warn(
+                                `Error parsing JSON from URL parameter ${key}: ${String(e)}`
+                            )
+                            return defaultValue
+                        }
+                    }
+
+                    return value as unknown as T
+                } catch (e) {
+                    console.warn(
+                        `Error deserializing URL parameter ${key}: ${String(e)}`
+                    )
+                    return defaultValue
+                }
+            }),
+        [options.deserialize, defaultValue, key]
+    )
 
     // Get the initial value from URL or use default
     const getValueFromUrl = useCallback(() => {

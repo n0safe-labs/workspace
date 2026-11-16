@@ -126,10 +126,7 @@ export function DataTableViewOptions<TData>({
             setDraggedColumnId(columnId)
             e.dataTransfer.effectAllowed = 'move'
             // This helps with dragging visuals
-            if (
-                e.dataTransfer.setDragImage &&
-                e.currentTarget instanceof HTMLElement
-            ) {
+            if (e.currentTarget instanceof HTMLElement) {
                 e.dataTransfer.setDragImage(e.currentTarget, 20, 20)
             }
         },
@@ -194,7 +191,7 @@ export function DataTableViewOptions<TData>({
             }
             // Then check for meta label
             return (
-                (column.columnDef.meta as { label?: string })?.label ??
+                (column.columnDef.meta as { label?: string }).label ??
                 // Finally fall back to formatted column ID
                 column.id.replace(/_/g, ' ')
             )

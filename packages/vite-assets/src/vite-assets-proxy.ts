@@ -120,7 +120,7 @@ export function createViteAssetsProxy(target: string): RequestHandler {
   const url = new URL(target);
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    const path = req.url ?? "/";
+    const path = req.url;
     if (!isViteAssetRequest(path)) {
       next();
       return;

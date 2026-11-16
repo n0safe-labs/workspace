@@ -1,5 +1,8 @@
 import { render, screen } from '@testing-library/react'
+import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+
+import ThemeProvider from '../../src/components/theme-provider'
 
 // Mock next-themes before importing the component
 vi.mock('next-themes', () => ({
@@ -24,11 +27,6 @@ vi.mock('next/dynamic', () => ({
         ))
     }),
 }))
-
-// Import after mocking
-import ThemeProvider from '../../src/components/theme-provider'
-
-import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
 describe('ThemeProvider Component', () => {
     beforeEach(() => {

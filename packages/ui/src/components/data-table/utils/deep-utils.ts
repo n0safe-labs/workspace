@@ -132,22 +132,6 @@ export function isDeepEqual(a: Comparable, b: Comparable): boolean {
                 return true
             }
 
-            // For larger arrays, check if they contain only primitives
-            const hasPrimitiveValues = a.every(
-                (item) => typeof item !== 'object' || item === null
-            )
-
-            if (hasPrimitiveValues) {
-                // Only sort arrays containing primitives
-                const sortedA = [...a].sort()
-                const sortedB = [...b].sort()
-
-                // Quick comparison of primitives
-                for (let i = 0; i < sortedA.length; i++) {
-                    if (sortedA[i] !== sortedB[i]) return false
-                }
-            }
-
             // Compare actual positions for all arrays
             for (let i = 0; i < a.length; i++) {
                 if (!compare(a[i] as Comparable, b[i] as Comparable))

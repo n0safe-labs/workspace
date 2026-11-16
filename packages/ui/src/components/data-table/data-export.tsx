@@ -5,18 +5,16 @@ import { DownloadIcon, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import type {
-    ExportableData,
-    DataTransformFunction,
-} from '@n0safe-labs/ui/components/data-table/utils/export-utils'
 import {
     exportData,
     exportToCSV,
     exportToExcel,
 } from '@n0safe-labs/ui/components/data-table/utils/export-utils'
+import type {
+    ExportableData,
+    DataTransformFunction,
+} from '@n0safe-labs/ui/components/data-table/utils/export-utils'
 import type { TableConfig } from '@n0safe-labs/ui/components/data-table/utils/table-config'
-
-// ** import core packages
 
 // ** import components
 import { Button } from '@n0safe-labs/ui/components/shadcn/button'
@@ -321,7 +319,7 @@ export function DataTableExport<TData extends ExportableData>({
                 return allItems
             } else {
                 // Otherwise use the provided data (current page data)
-                if (!data || data.length === 0) {
+                if (data.length === 0) {
                     throw new Error('No data available for export')
                 }
                 return selectedData && selectedData.length > 0
@@ -397,7 +395,7 @@ export function DataTableExport<TData extends ExportableData>({
 
             // Auto-generate column mapping from table headers if not provided
             const exportColumnMapping =
-                columnMapping ||
+                columnMapping ??
                 (() => {
                     const mapping: Record<string, string> = {}
                     orderedVisibleColumns.forEach((column) => {
@@ -424,7 +422,7 @@ export function DataTableExport<TData extends ExportableData>({
             // Filter column widths to match export headers
             const exportColumnWidths = columnWidths
                 ? exportHeaders.map(
-                      (_, index) => columnWidths[index] || { wch: 15 }
+                      (_, index) => columnWidths[index] ?? { wch: 15 }
                   )
                 : exportHeaders.map(() => ({ wch: 15 }))
 
@@ -526,7 +524,7 @@ export function DataTableExport<TData extends ExportableData>({
                 }
             }
             const exportColumnMapping =
-                columnMapping ||
+                columnMapping ??
                 (() => {
                     const mapping: Record<string, string> = {}
 
@@ -567,7 +565,7 @@ export function DataTableExport<TData extends ExportableData>({
 
             const exportColumnWidths = columnWidths
                 ? exportHeaders.map(
-                      (_, index) => columnWidths[index] || { wch: 15 }
+                      (_, index) => columnWidths[index] ?? { wch: 15 }
                   )
                 : exportHeaders.map(() => ({ wch: 15 }))
 
@@ -669,7 +667,7 @@ export function DataTableExport<TData extends ExportableData>({
                             )}
                             {hasSelection && !subRowsConfig?.enabled && (
                                 <span className="ml-1">
-                                    ({selectedData?.length})
+                                    ({selectedData.length})
                                 </span>
                             )}
                         </>

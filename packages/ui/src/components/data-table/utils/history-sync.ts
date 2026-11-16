@@ -24,7 +24,7 @@ function dispatchUrlStateEvent(): void {
         return
     }
 
-    Promise.resolve().then(dispatch)
+    void Promise.resolve().then(dispatch)
 }
 
 /**

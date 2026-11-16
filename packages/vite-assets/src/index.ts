@@ -65,7 +65,7 @@ export function createViteAssetsMiddleware(options: {
       // configuration error worth seeing in the logs rather than a 404 that
       // looks like a typo in a URL.
       log.warn(
-        `Refusing to proxy Vite asset in ${String(process.env.NODE_ENV)}: ${req.path}`,
+        `Refusing to proxy Vite asset in ${process.env.NODE_ENV}: ${req.path}`,
       );
       res.status(404).json({
         statusCode: 404,

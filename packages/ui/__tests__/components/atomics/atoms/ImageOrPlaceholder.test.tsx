@@ -10,11 +10,6 @@ vi.mock('next/image', () => ({
     )),
 }))
 
-// Mock asset imports - make sure to return just the filename
-vi.mock('../../../assets/images/placeholder.svg', () => ({
-    default: 'placeholder.svg',
-}))
-
 describe('ImageOrPlaceholder Component', () => {
     it('should render Next.js Image when src is provided', () => {
         render(
@@ -37,7 +32,7 @@ describe('ImageOrPlaceholder Component', () => {
 
         const placeholder = screen.getByAltText('Placeholder Image')
         expect(placeholder).toBeInTheDocument()
-        expect(placeholder.getAttribute('src')).toContain('placeholder.svg')
+        expect(placeholder.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
     })
 
     it('should render placeholder when src is undefined', () => {
@@ -45,7 +40,7 @@ describe('ImageOrPlaceholder Component', () => {
 
         const placeholder = screen.getByAltText('Placeholder Image')
         expect(placeholder).toBeInTheDocument()
-        expect(placeholder.getAttribute('src')).toContain('placeholder.svg')
+        expect(placeholder.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
     })
 
     it('should use default alt text when alt is not provided', () => {

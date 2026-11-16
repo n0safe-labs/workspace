@@ -78,7 +78,7 @@ and nothing reads them. `scripts/set-org.ts` applies the org name; the step-by-s
 | --- | --- | --- |
 | `bun run check:boundaries` | org root | the org has no reference to a product (works with zero products), and no org package uses `catalog:`/`workspace:` or paths outside itself |
 | `check-product` (`bun run check:self-contained`) | each product root, from `@n0safe-labs/check-product` | the product has no path or glob leaving its root, depends on org packages only through semver ranges, and its lockfile mentions no outside path |
-| `.github/workflows/ci.yml` | org | one job, one filtered `turbo run`: `check:boundaries` on the root plus `build`, `type-check`, `test` on the workspaces affected since the base commit, **without** product checkouts |
+| `.github/workflows/ci.yml` | org | one job, one filtered `turbo run`: `check:boundaries` on the root plus `build`, `type-check`, `lint`, `test`, `format:check` on the workspaces affected since the base commit, **without** product checkouts |
 | `.github/workflows/release.yml` | org | manual, dry run by default: `scripts/publish-packages.ts` publishes every package whose version is not on the registry yet, dependencies first |
 | `.github/workflows/standalone.yml` | each product | clean checkout (no `vendor/`), `--frozen-lockfile`, `check:self-contained`, type-check |
 
@@ -123,7 +123,7 @@ The org pipeline is one Turbo invocation on purpose: Turbo already owns the grap
 and the affected filter, so a job per command only pays the install several times.
 
 ```bash
-bunx turbo run check:boundaries build type-check test --filter="//" --filter='...[origin/main]'
+bunx turbo run check:boundaries build type-check lint test format:check --filter="//" --filter='...[origin/main]'
 ```
 
 `--filter="//"` is the root package: `check:boundaries` reads the whole tree, so it is declared as
