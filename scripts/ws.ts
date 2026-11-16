@@ -412,13 +412,9 @@ function codeWorkspace(): void {
         }
     }
     const file = join(ROOT, 'workspace.code-workspace')
-    // The settings live in the workspace file so nothing has to be added to the (git-ignored) .vscode/.
-    const settings = {
-        'git.autoRepositoryDetection': 'subFolders',
-        'git.repositoryScanMaxDepth': 5,
-        'git.repositoryScanIgnoredFolders': ['node_modules', 'dist', '.turbo', '.next', 'vendor', 'coverage'],
-    }
-    writeFileSync(file, JSON.stringify({ folders, settings }, null, 4) + '\n')
+    // No settings here: `.vscode/settings.json` is committed and applies to every window, so this file only
+    // has to add the folders.
+    writeFileSync(file, JSON.stringify({ folders }, null, 4) + '\n')
     console.log(`wrote ${relative(ROOT, file)} (${folders.length} folder(s))`)
     console.log(`open it with: code ${relative(ROOT, file)}`)
 }

@@ -1,4 +1,7 @@
-.vscode
+.vscode/*
+# ...except the repository scan settings, which are shared: without them the Source Control view misses
+# the product checkouts (nested three levels down, see .vscode/settings.json).
+!.vscode/settings.json
 .tsbuildinfo
 *.tsbuildinfo
 .pkg-build-types.*
