@@ -27,6 +27,7 @@ bun run ws init                            # checks git/bun/gh + GitHub login an
 bun run ws products list                   # what the catalog offers
 bun run ws products add deployer           # clone into products/internal/deployer and install it
 bun run ws products remove deployer        # delete the checkout (refuses on unpushed work unless --force)
+bun run ws code                            # workspace.code-workspace: this repo + every installed product
 bun run ws status                          # every org repository and its last CI run
 ```
 
@@ -126,6 +127,20 @@ bun run ws status                  # every active org repository, its default br
 
 An old pre-split checkout (where one repository holds everything) is not converted in place: its history and
 uncommitted work belong to that repository.
+
+### Editor: every product repository in the Source Control view
+
+A product checkout is its own git repository, and it stays git-ignored here so the org never tracks one. For
+the editor to see those repositories:
+
+```bash
+bun run ws code      # writes workspace.code-workspace (root + each installed product), then: code workspace.code-workspace
+```
+
+A multi-root workspace is the reliable way: each product is a folder, so its repository is opened directly
+instead of being discovered under an ignored directory. The file also carries the scan settings
+(`git.repositoryScanMaxDepth`, `git.autoRepositoryDetection: subFolders`), so opening this repo as a plain folder
+is not required — and nothing is added to the git-ignored `.vscode/`.
 
 ### Local packages: opt in and out
 

@@ -11,6 +11,7 @@
  *   bun run ws products update [name...]               fast-forward the checkouts
  *   bun run ws link <status|on|off|sync|watch> [product]   use the LOCAL org packages in a product (opt in/out), see scripts/ws-link.ts
  *   bun run ws impact [product...]                     what must be released because of local changes, and what each product must do after
+ *   bun run ws code                                    write workspace.code-workspace: this repo + every installed product
  *   bun run ws status                                  every org repository: default branch, last CI run
  *   bun run ws env                                     how to export NODE_AUTH_TOKEN for GitHub Packages
  *   bun run ws secrets packages-token                  set PACKAGES_TOKEN as a secret on every org repository (from $PACKAGES_TOKEN or a hidden prompt)
@@ -21,8 +22,8 @@
  *
  * Tokens are never printed or written to disk: `gh auth token` is read at the moment it is needed.
  */
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dir, '..')
 const config = JSON.parse(readFileSync(join(ROOT, 'org.config.json'), 'utf8')) as { org: string; workspaceRepo?: string; catalogRepo?: string }
@@ -396,6 +397,32 @@ function publish(args: string[]): void {
     process.exit(code)
 }
 
+/** A multi-root workspace file, so the editor opens each product as its own folder, and its own git repository. */
+function codeWorkspace(): void {
+    const products = join(ROOT, 'products')
+    const folders = [{ name: 'workspace', path: '.' }]
+    for (const category of readdirSync(products)) {
+        const categoryDir = join(products, category)
+        if (!statSync(categoryDir).isDirectory()) continue
+        for (const name of readdirSync(categoryDir)) {
+            const dir = join(categoryDir, name)
+            // A product checkout is a repository; anything else under products/ is not one.
+            if (!existsSync(join(dir, '.git'))) continue
+            folders.push({ name, path: relative(ROOT, dir) })
+        }
+    }
+    const file = join(ROOT, 'workspace.code-workspace')
+    // The settings live in the workspace file so nothing has to be added to the (git-ignored) .vscode/.
+    const settings = {
+        'git.autoRepositoryDetection': 'subFolders',
+        'git.repositoryScanMaxDepth': 5,
+        'git.repositoryScanIgnoredFolders': ['node_modules', 'dist', '.turbo', '.next', 'vendor', 'coverage'],
+    }
+    writeFileSync(file, JSON.stringify({ folders, settings }, null, 4) + '\n')
+    console.log(`wrote ${relative(ROOT, file)} (${folders.length} folder(s))`)
+    console.log(`open it with: code ${relative(ROOT, file)}`)
+}
+
 // ---- dispatch -------------------------------------------------------------------------------------------------------------
 const [cmd, sub, ...rest] = process.argv.slice(2)
 const names = (list: string[]) => list.filter((a) => !a.startsWith('--'))
@@ -414,6 +441,7 @@ switch (cmd) {
     case 'link': process.exit(live(['bun', 'scripts/ws-link.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
     case 'impact': process.exit(live(['bun', 'scripts/ws-impact.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
     case 'cache': process.exit(live(['bun', 'scripts/ws-cache.ts', ...[sub, ...rest].filter(Boolean) as string[]]))
+    case 'code': codeWorkspace(); break
     case 'status': status(); break
     case 'env':
         console.log('export NODE_AUTH_TOKEN="$(gh auth token)"   # needs the read:packages scope: gh auth refresh -h github.com -s read:packages')
