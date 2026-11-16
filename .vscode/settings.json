@@ -1,0 +1,17 @@
+{
+    // Products are cloned under products/<category>/<name> and each is its own git repository. They stay
+    // git-ignored (the org never tracks a checkout), which does not hide them here: the repository scan walks
+    // the filesystem and skips only `repositoryScanIgnoredFolders`, never .gitignore. What keeps them out of the
+    // Source Control view is the depth limit — the default is 1, and products sit 3 levels down. 5 covers
+    // products/<category>/<name>/ and stops short of any node_modules tree.
+    "git.autoRepositoryDetection": "subFolders",
+    "git.repositoryScanMaxDepth": 5,
+    "git.repositoryScanIgnoredFolders": [
+        "node_modules",
+        "dist",
+        ".turbo",
+        ".next",
+        "vendor",
+        "coverage"
+    ]
+}

@@ -137,10 +137,17 @@ the editor to see those repositories:
 bun run ws code      # writes workspace.code-workspace (root + each installed product), then: code workspace.code-workspace
 ```
 
-A multi-root workspace is the reliable way: each product is a folder, so its repository is opened directly
-instead of being discovered under an ignored directory. The file also carries the scan settings
-(`git.repositoryScanMaxDepth`, `git.autoRepositoryDetection: subFolders`), so opening this repo as a plain folder
-is not required — and nothing is added to the git-ignored `.vscode/`.
+This works because of `.vscode/settings.json`, not because of the ignore rules: the editor's repository scan
+walks the filesystem and skips only `repositoryScanIgnoredFolders`; it never reads `.gitignore`. The products sat
+3 levels down while the default scan depth is 1, which is why they were missing. The committed settings raise the
+depth to 5, so opening this repo as a plain folder is enough.
+
+`bun run ws code` is optional: it lists the installed products as extra roots, which is convenient when working on
+one product at a time.
+
+Removing the ignore is not recommended: an un-ignored nested repository shows as `?? <product>/` in this repo and
+`git add -A` stages a gitlink for it (git warns "adding embedded git repository"), which recreates the submodule
+problem without a `.gitmodules`.
 
 ### Local packages: opt in and out
 
