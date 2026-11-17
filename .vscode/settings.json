@@ -7,12 +7,25 @@
     "git.autoRepositoryDetection": "subFolders",
     "git.repositoryScanMaxDepth": 5,
     "git.repositoryScanIgnoredFolders": [
-        ".ws",
         "node_modules",
         "dist",
         ".turbo",
         ".next",
         "vendor",
         "coverage"
-    ]
+    ],
+
+    // Search has to stop honoring .gitignore: products/ is git-ignored on purpose, so with ignore files enabled
+    // the product checkouts are simply not searched. These excludes replace it, so build output stays out.
+    "search.useIgnoreFiles": false,
+    "search.exclude": {
+        "**/.git": true,
+        "**/node_modules": true,
+        "**/dist": true,
+        "**/.turbo": true,
+        "**/.next": true,
+        "**/vendor": true,
+        "**/coverage": true,
+        "**/.ws": true
+    }
 }
