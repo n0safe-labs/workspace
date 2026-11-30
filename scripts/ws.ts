@@ -3,7 +3,7 @@
  * ws: the workspace CLI. The org lives in this repository (packages/*, tooling/*); products are separate repositories
  * cloned under products/<category>/<name>. The product listing lives in the org's `catalog` repository.
  *
- *   bun run ws init [--products a,b] [--no-install]   check tools + GitHub login, fetch the catalog, install
+ *   bun run ws init [--products a,b] [--no-install] [--yes]   guided setup: check tools + login (offers fixes), pick products, install. --yes: no prompts
  *   bun run ws doctor                                  what is missing, without changing anything
  *   bun run ws products list [--installed]             the catalog, marking what is checked out
  *   bun run ws products add <name...> [--no-install] [--local]   clone from the catalog into products/<category>/<name> and install (--local: with the workspace's own org packages)
@@ -24,6 +24,8 @@
  */
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+
+import { bold, confirm, cyan, dim, green, interactive, line, multiSelect, nextSteps, red, spin, step, sym, title, yellow } from './lib/ui.ts'
 
 const ROOT = resolve(import.meta.dir, '..')
 const config = JSON.parse(readFileSync(join(ROOT, 'org.config.json'), 'utf8')) as { org: string; workspaceRepo?: string; catalogRepo?: string }
@@ -54,9 +56,7 @@ function live(cmd: string[], opts: { cwd?: string; env?: Record<string, string> 
     return p.exitCode ?? 1
 }
 const has = (tool: string) => run(['bash', '-c', `command -v ${tool}`]).code === 0
-const ok = (msg: string) => console.log(`  ok    ${msg}`)
-const warn = (msg: string) => console.log(`  WARN  ${msg}`)
-const bad = (msg: string) => console.log(`  FAIL  ${msg}`)
+const warn = (msg: string) => line.warn(msg)
 const git = (args: string[], cwd = ROOT) => run(['git', ...args], { cwd })
 
 /** The remote style of this checkout decides how other org repositories are cloned (SSH alias or HTTPS). */
@@ -98,65 +98,151 @@ const productDir = (e: Entry) => join(ROOT, 'products', e.category, e.name)
 const installed = (e: Entry) => existsSync(join(productDir(e), 'package.json'))
 
 // ---- commands ---------------------------------------------------------------------------------------------------------
-function doctor(): boolean {
-    console.log('tools')
-    let good = true
-    for (const tool of ['git', 'bun', 'gh']) {
-        if (has(tool)) ok(tool)
-        else {
-            bad(`${tool} is not installed`)
-            good = false
-        }
-    }
-    console.log('GitHub')
-    if (!has('gh') || run(['gh', 'auth', 'status']).code !== 0) {
-        bad('gh is not logged in: run `gh auth login`')
-        return false
-    }
-    ok('gh is logged in')
-    const scopes = ghScopes()
-    // A broader scope includes the narrower ones: admin:org > write:org > read:org, write:packages > read:packages.
-    const implied: Record<string, string[]> = { 'read:org': ['write:org', 'admin:org'], 'read:packages': ['write:packages'] }
-    const hasScope = (need: string) => scopes.includes(need) || (implied[need] ?? []).some((s) => scopes.includes(s))
-    for (const need of ['repo', 'read:org']) hasScope(need) ? ok(`scope ${need}`) : (bad(`missing scope ${need}: gh auth refresh -s ${need}`), (good = false))
-    hasScope('read:packages')
-        ? ok('scope read:packages/write:packages')
-        : warn('no packages scope: `gh auth refresh -h github.com -s read:packages` (and write:packages to publish)')
-    const member = run(['gh', 'api', `user/memberships/orgs/${ORG}`, '--jq', '.role'])
-    member.code === 0 ? ok(`member of ${ORG} (${member.out.trim()})`) : (bad(`not a member of ${ORG}`), (good = false))
-    console.log('workspace')
-    const missing = ['packages', 'tooling'].filter((d) => !existsSync(join(ROOT, d)))
-    missing.length ? (bad(`missing ${missing.join(', ')}: is this the org checkout?`), (good = false)) : ok('org packages in place')
-    existsSync(join(ROOT, 'node_modules')) ? ok('dependencies installed') : warn('run `bun install`')
-    return good
+type Check = {
+    group: 'Tools' | 'GitHub' | 'Workspace'
+    label: string
+    state: 'ok' | 'warn' | 'fail'
+    /** What to do about it, shown under the line. */
+    hint?: string
+    /** A command that fixes it; `init` offers to run it. */
+    fix?: string[]
 }
 
-function init(args: string[]): void {
-    console.log(`workspace init for ${ORG}\n`)
-    if (!doctor() && !args.includes('--force')) {
-        // keep going when only soft problems are left; hard ones (tools/login) stop here
-        if (!has('git') || !has('gh') || run(['gh', 'auth', 'status']).code !== 0) process.exit(1)
+/** Every environment check, without printing or changing anything. */
+function checks(): Check[] {
+    const out: Check[] = []
+    const add = (c: Check) => out.push(c)
+    for (const tool of ['git', 'bun', 'gh']) {
+        has(tool)
+            ? add({ group: 'Tools', label: tool, state: 'ok' })
+            : add({ group: 'Tools', label: `${tool} is not installed`, state: 'fail', hint: tool === 'gh' ? 'https://cli.github.com' : tool === 'bun' ? 'https://bun.sh' : 'install git with your package manager' })
     }
-    // Products are cloned over the same transport as this checkout: SSH alias when it was cloned that way.
+    if (!has('gh') || run(['gh', 'auth', 'status']).code !== 0) {
+        add({ group: 'GitHub', label: 'not logged in to GitHub', state: 'fail', hint: 'gh auth login -s repo,read:org,read:packages', fix: has('gh') ? ['gh', 'auth', 'login', '-s', 'repo,read:org,read:packages'] : undefined })
+    } else {
+        add({ group: 'GitHub', label: 'logged in to GitHub', state: 'ok' })
+        const scopes = ghScopes()
+        // A broader scope includes the narrower ones: admin:org > write:org > read:org, write:packages > read:packages.
+        const implied: Record<string, string[]> = { 'read:org': ['write:org', 'admin:org'], 'read:packages': ['write:packages'] }
+        const hasScope = (need: string) => scopes.includes(need) || (implied[need] ?? []).some((s) => scopes.includes(s))
+        for (const need of ['repo', 'read:org']) {
+            hasScope(need)
+                ? add({ group: 'GitHub', label: `scope ${need}`, state: 'ok' })
+                : add({ group: 'GitHub', label: `missing scope ${need}`, state: 'fail', hint: `gh auth refresh -h github.com -s ${need}`, fix: ['gh', 'auth', 'refresh', '-h', 'github.com', '-s', need] })
+        }
+        hasScope('read:packages')
+            ? add({ group: 'GitHub', label: 'scope read:packages', state: 'ok' })
+            : add({ group: 'GitHub', label: 'no packages scope (needed to install published org packages)', state: 'warn', hint: 'gh auth refresh -h github.com -s read:packages', fix: ['gh', 'auth', 'refresh', '-h', 'github.com', '-s', 'read:packages'] })
+        const member = run(['gh', 'api', `user/memberships/orgs/${ORG}`, '--jq', '.role'])
+        member.code === 0
+            ? add({ group: 'GitHub', label: `member of ${ORG} (${member.out.trim()})`, state: 'ok' })
+            : add({ group: 'GitHub', label: `not a member of ${ORG}`, state: 'fail', hint: `ask an owner of ${ORG} for an invitation, then accept it on github.com` })
+    }
+    const missing = ['packages', 'tooling'].filter((d) => !existsSync(join(ROOT, d)))
+    missing.length
+        ? add({ group: 'Workspace', label: `missing ${missing.join(', ')}`, state: 'fail', hint: 'is this the org checkout?' })
+        : add({ group: 'Workspace', label: 'org packages in place', state: 'ok' })
+    existsSync(join(ROOT, 'node_modules'))
+        ? add({ group: 'Workspace', label: 'dependencies installed', state: 'ok' })
+        : add({ group: 'Workspace', label: 'dependencies not installed', state: 'warn', hint: '`ws init` installs them' })
+    return out
+}
+
+function printChecks(list: Check[]): void {
+    let group = ''
+    for (const c of list) {
+        if (c.group !== group) {
+            group = c.group
+            console.log(`\n  ${bold(group)}`)
+        }
+        const mark = c.state === 'ok' ? sym.ok : c.state === 'warn' ? sym.warn : sym.fail
+        console.log(`    ${mark} ${c.state === 'ok' ? c.label : bold(c.label)}${c.hint && c.state !== 'ok' ? `\n        ${dim(c.hint)}` : ''}`)
+    }
+}
+
+function summarize(list: Check[]): string {
+    const fails = list.filter((c) => c.state === 'fail').length
+    const warns = list.filter((c) => c.state === 'warn').length
+    if (fails === 0 && warns === 0) return green('everything is ready')
+    return `${fails ? red(`${fails} blocking`) : ''}${fails && warns ? ', ' : ''}${warns ? yellow(`${warns} to review`) : ''}`
+}
+
+function doctor(): boolean {
+    title(`workspace doctor`, ORG)
+    const list = checks()
+    printChecks(list)
+    console.log(`\n  ${summarize(list)}\n`)
+    return list.every((c) => c.state !== 'fail')
+}
+
+async function init(args: string[]): Promise<void> {
+    const auto = args.includes('--yes') || args.includes('-y')
+    const ask = (q: string, fallback = true) => (auto ? Promise.resolve(fallback) : confirm(q, fallback))
+    const total = 4
+    title(`workspace setup`, ORG)
+
+    // 1. Environment, with the chance to fix what can be fixed from here.
+    step(1, total, 'Check this machine')
+    let list = await spin('inspecting tools, GitHub login and workspace', () => checks(), (r) => `${r.length} checks run`)
+    printChecks(list)
+    for (const c of list.filter((x) => x.state !== 'ok' && x.fix)) {
+        if (!interactive || auto) break
+        if (await confirm(`run ${cyan(c.fix!.join(' '))} now?`, true)) live(c.fix!)
+    }
+    if (list.some((c) => c.fix && c.state !== 'ok') && interactive && !auto) {
+        list = checks()
+        console.log(`\n  ${bold('Re-checked')}`)
+        printChecks(list.filter((c) => c.state !== 'ok'))
+    }
+    if (list.some((c) => c.state === 'fail') && !args.includes('--force')) {
+        console.log(`\n  ${red('Setup stopped')}: fix the blocking items above, then run ${cyan('bun run ws init')} again (it is safe to repeat).`)
+        process.exit(1)
+    }
+
+    // 2. Git transport: products are cloned the same way this checkout was.
+    step(2, total, 'Connect to the org')
     const origin = git(['remote', 'get-url', 'origin']).out.trim()
     const ssh = origin.match(/^git@([^:]+):/)
     if (ssh) {
         git(['config', '--local', `url.git@${ssh[1]}:${ORG}/.insteadOf`, `https://github.com/${ORG}/`])
-        ok(`git: https://github.com/${ORG}/ is fetched via ${ssh[1]} in this checkout`)
+        line.ok(`products will be cloned over SSH (${ssh[1]})`)
+    } else {
+        line.ok('products will be cloned over HTTPS')
     }
-    console.log('\ncatalog')
-    const entries = catalog()
-    ok(`${entries.length} product(s) listed`)
-    const wanted = (args[args.indexOf('--products') + 1] ?? '').split(',').filter(Boolean)
-    if (args.includes('--products')) productsAdd(wanted, args.includes('--no-install'))
-    if (!args.includes('--no-install')) {
-        console.log('\nbun install')
-        if (live(['bun', 'install']) !== 0) process.exit(1)
+    const entries = await spin('reading the product catalog', () => catalog(), (e) => `${e.length} product(s) in the catalog`)
+
+    // 3. Which products. --products wins; --yes keeps what is already checked out; otherwise ask.
+    step(3, total, 'Pick your products')
+    const fromFlag = args.includes('--products') ? (args[args.indexOf('--products') + 1] ?? '').split(',').filter(Boolean) : null
+    let chosen: string[]
+    if (fromFlag) chosen = fromFlag
+    else if (auto || !interactive) chosen = []
+    else {
+        const picked = await multiSelect(
+            'Which products do you work on? (you can add more later with `ws products add`)',
+            entries.map((e) => ({ value: e.name, label: e.name, hint: `${e.category} · ${e.description}`, selected: installed(e) })),
+        )
+        chosen = picked.filter((n) => !installed(entries.find((e) => e.name === n)!))
     }
-    console.log('\nnext')
-    console.log('  bun run ws products list            see the catalog')
-    console.log('  bun run ws products add <name>      check a product out')
-    console.log('  export NODE_AUTH_TOKEN="$(gh auth token)"   (to install published org packages)')
+    if (chosen.length) productsAdd(chosen, args.includes('--no-install'))
+    else line.info(entries.some(installed) ? 'keeping the products already checked out' : 'no product selected, the org packages alone are enough to start')
+
+    // 4. Dependencies.
+    step(4, total, 'Install dependencies')
+    if (args.includes('--no-install')) line.info('skipped (--no-install)')
+    else if (live(['bun', 'install']) !== 0) {
+        line.fail('bun install failed', 'fix the error above, then run `bun install`')
+        process.exit(1)
+    } else line.ok('workspace ready')
+
+    const tokenSet = Boolean(process.env.NODE_AUTH_TOKEN)
+    title('Setup complete', ORG)
+    nextSteps([
+        ...(tokenSet ? [] : ([['export NODE_AUTH_TOKEN="$(gh auth token)"', 'lets installs read the published org packages']] as [string, string][])),
+        ['bun run ws products list', 'see every product and what is checked out'],
+        ['bun run ws code', 'open the workspace and every product in one editor window'],
+        ['bun run ws doctor', 'check the setup again at any time'],
+    ])
 }
 
 function productsList(onlyInstalled: boolean): void {
@@ -423,7 +509,7 @@ function codeWorkspace(): void {
 const [cmd, sub, ...rest] = process.argv.slice(2)
 const names = (list: string[]) => list.filter((a) => !a.startsWith('--'))
 switch (cmd) {
-    case 'init': init([sub, ...rest].filter(Boolean) as string[]); break
+    case 'init': await init([sub, ...rest].filter(Boolean) as string[]); break
     case 'doctor': process.exit(doctor() ? 0 : 1)
     case 'products':
         switch (sub) {

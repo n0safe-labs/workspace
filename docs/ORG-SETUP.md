@@ -23,7 +23,7 @@ and commit; the history of the packages that moved out of Deployer is in the `de
 git config --global url."git@github.com:<org>/".insteadOf "https://github.com/<org>/"   # or your SSH alias; private repos
 git clone git@github.com:<org>/workspace.git && cd workspace
 bun install
-bun run ws init                            # checks git/bun/gh + GitHub login and scopes, fetches the catalog
+bun run ws init                            # guided: 4 steps, safe to re-run
 bun run ws products list                   # what the catalog offers
 bun run ws products add deployer           # clone into products/internal/deployer and install it
 bun run ws products remove deployer        # delete the checkout (refuses on unpushed work unless --force)
@@ -31,7 +31,14 @@ bun run ws code                            # workspace.code-workspace: this repo
 bun run ws status                          # every org repository and its last CI run
 ```
 
-`ws doctor` reports what is missing without changing anything. Tokens are never stored: `ws` reads `gh auth token` when needed.
+`ws init` walks through four numbered steps: **check this machine** (tools, GitHub login, scopes, org membership; for each
+fixable problem it offers to run the exact `gh auth` command and re-checks), **connect to the org** (SSH or HTTPS, read the
+catalog), **pick your products** (a numbered multi-select such as `1,3`, `2-4`, `all`, `none`), and **install dependencies**.
+It ends with the commands you are likely to need next. Re-running it is safe.
+
+Without a terminal (CI, pipes) it never prompts: `bun run ws init --yes --products deployer --no-install`.
+
+`ws doctor` reports what is missing, grouped by Tools / GitHub / Workspace with a fix under each problem, and changes nothing. Tokens are never stored: `ws` reads `gh auth token` when needed.
 
 ## 1. Create the org (web UI only)
 
