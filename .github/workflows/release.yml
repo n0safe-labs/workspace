@@ -15,6 +15,15 @@ permissions:
   contents: read
   packages: write
 
+# Publishing with GITHUB_TOKEN requires `workspace` to have Write access to each package
+# (Package settings > Manage Actions access). The packages are still linked to the archived
+# per-package repositories, so grant that access before the first real release.
+
+# Two manual releases must not publish the same versions at the same time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -29,9 +38,16 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: '@${{ github.repository_owner }}'
       - uses: n0safe-labs/.github/actions/setup-bun@main
+        with:
+          # The composite action exports this token for its `bun install`; without the input it
+          # deliberately blanks NODE_AUTH_TOKEN, which breaks a registry-backed install.
+          node-auth-token: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       - run: bun run build
       - name: Publish
         env:
           DRY_RUN: ${{ inputs.dry-run }}
+          # `npm view` inside a workspace package logs a warning about the ignored per-package
+          # .npmrc; the publish script compares its stdout to the version, so suppress warnings.
+          NPM_CONFIG_LOGLEVEL: error
         run: |
           if [ "$DRY_RUN" = "true" ]; then bun run publish:dry; else bun scripts/publish-packages.ts --execute; fi

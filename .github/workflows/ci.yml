@@ -46,6 +46,10 @@ jobs:
           fetch-depth: 0
       # One prefab per step, from the org catalog: fetch-base, setup-bun, cache-restore, save-cache.
       - uses: n0safe-labs/.github/actions/fetch-base@main
+        with:
+          # Fetch the branch Turbo diffs against, not just `main`: on a PR whose base is another
+          # branch, `TURBO_BASE` is `origin/<base_ref>` and must exist.
+          base-ref: ${{ github.base_ref || 'main' }}
       - uses: n0safe-labs/.github/actions/setup-bun@main
       - uses: n0safe-labs/.github/actions/cache-restore@main
         with:
