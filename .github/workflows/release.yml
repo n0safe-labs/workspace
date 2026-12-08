@@ -46,10 +46,10 @@ jobs:
       - name: Publish
         env:
           DRY_RUN: ${{ inputs.dry-run }}
-          # The package is linked to its original (archived) repository, so the
-          # workspace workflow token only has read access. Use the org packages
-          # token, which is already required for the install above.
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          # The workspace repository now has Write access to the package's
+          # Actions access list, so the workflow token can publish. The
+          # read-only PACKAGES_TOKEN remains the install credential above.
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # `npm view` inside a workspace package logs a warning about the ignored per-package
           # .npmrc; the publish script compares its stdout to the version, so suppress warnings.
           NPM_CONFIG_LOGLEVEL: error
