@@ -1,6 +1,6 @@
 {
   "name": "@n0safe-labs/config-eslint",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "files": [
     "dist",
@@ -88,7 +88,22 @@
   },
   "main": "./dist/index.mjs",
   "types": "./dist/types/index.d.ts",
-  "dependencies": {},
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "@n0safe-labs/config-eslint-plugins-progress": "^0.1.0",
+    "@shadcn/lint": "^0.1.0",
+    "@tanstack/eslint-plugin-query": "^5.81.5",
+    "eslint": "^10",
+    "eslint-config-turbo": "^2.10.11",
+    "eslint-module-utils": "^2.14.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-mdx": "^3.6.2",
+    "eslint-plugin-react": "^7.34.2",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "globals": "^17.0.0",
+    "source-map-support": "^0.5.21",
+    "supports-color": "^11.0.0"
+  },
   "license": "MIT",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",
