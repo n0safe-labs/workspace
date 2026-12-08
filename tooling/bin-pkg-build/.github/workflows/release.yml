@@ -14,12 +14,19 @@ permissions:
   contents: read
   packages: write
 
+# Two manual releases must not publish the same versions at the same time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Install reads the org's other packages, which the workflow token of this repository
+      # cannot see; the Publish step below switches back to GITHUB_TOKEN for its write scope.
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -38,6 +45,7 @@ jobs:
         shell: bash
         env:
           DRY_RUN: ${{ inputs.dry-run }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           flag=""; [ "$DRY_RUN" = "true" ] && flag="--dry-run"
